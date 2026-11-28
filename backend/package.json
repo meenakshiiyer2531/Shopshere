@@ -8,6 +8,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "db:init": "node scripts/init-db.js",
+    "db:backup": "node scripts/backup-db.js",
+    "db:restore": "node scripts/restore-db.js",
     "seed:catalog": "node scripts/seed-catalog.js",
     "seed:reviews": "node scripts/seed-reviews.js",
     "test": "node --test"
