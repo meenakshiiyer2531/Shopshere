@@ -43,6 +43,31 @@ router.post("/delivery-persons", async (req, res) => {
   }
 });
 
+// GET /api/admin/suppliers
+router.get("/suppliers", async (_req, res) => {
+  try {
+    res.json(await db.getUsers("supplier"));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/admin/suppliers  { name, email, phone, password }
+// Admin provisions a supplier account with an assigned email + password.
+router.post("/suppliers", async (req, res) => {
+  const { name, email, phone, password } = req.body || {};
+  if (!name || !email || !password)
+    return res.status(400).json({ error: "name, email, and password are required." });
+  try {
+    const user = await db.createUser({ id: makeId("u"), name, email, phone: phone || null, password, role: "supplier" });
+    const { password: _pw, ...safe } = user;
+    res.status(201).json(safe);
+  } catch (err) {
+    if (err.code === "23505") return res.status(409).json({ error: "Email already in use." });
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PATCH /api/admin/orders/:id/assign  { deliveryPersonId }
 router.patch("/orders/:id/assign", async (req, res) => {
   const { deliveryPersonId } = req.body || {};
