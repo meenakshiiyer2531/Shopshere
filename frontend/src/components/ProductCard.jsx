@@ -32,7 +32,9 @@ export default function ProductCard({ product, onAdded, style }) {
   return (
     <Link to={`/product/${product.id}`} className="card card-animate" style={style}>
       <div className="card-art" data-cat={product.category}>
-        <span className="card-mono">{monogram(product.name)}</span>
+        {!product.image_url && (
+          <span className="card-mono">{monogram(product.name)}</span>
+        )}
         {product.image_url && (
           <img
             src={product.image_url}

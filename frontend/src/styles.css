@@ -557,6 +557,9 @@ h2 {
   color: #fff;
   padding: 56px 56px;
   margin-bottom: 34px;
+  margin-left: -24px;
+  margin-right: -24px;
+  border-radius: 0;
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 28px;
@@ -571,7 +574,12 @@ h2 {
       rgba(224, 85, 43, 0.4),
       transparent 45%
     ),
-    radial-gradient(circle at 10% 110%, rgba(217, 148, 54, 0.25), transparent 40%);
+    radial-gradient(circle at 10% 110%, rgba(217, 148, 54, 0.25), transparent 40%),
+    /* decorative orbs to fill side corners */
+    radial-gradient(circle at 2% 15%,  rgba(255,255,255,0.04), transparent 28%),
+    radial-gradient(circle at 98% 85%, rgba(255,255,255,0.04), transparent 28%),
+    radial-gradient(circle at 1%  80%, rgba(255,255,255,0.03), transparent 20%),
+    radial-gradient(circle at 99% 10%, rgba(255,255,255,0.03), transparent 20%);
   pointer-events: none;
 }
 .hero-content {
@@ -656,6 +664,158 @@ h2 {
   color: var(--muted);
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+/* ---- Catalog two-column layout ---- */
+.catalog-layout {
+  display: flex;
+  gap: 28px;
+  align-items: stretch;
+}
+
+/* Filter toggle row (mobile / desktop heading) */
+.filter-toggle-row {
+  display: none; /* hidden on desktop — sidebar is always visible */
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.filter-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  position: relative;
+}
+.filter-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+}
+.catalog-head-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex: 1;
+}
+.catalog-head-inline h2 { font-size: 1.5rem; }
+
+/* ---- Filter sidebar ---- */
+.filter-sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  position: sticky;
+  top: 76px;
+}
+.filter-sidebar-inner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 13px;
+}
+.filter-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 16px;
+  color: var(--ink);
+}
+.filter-group {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.filter-group:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.filter-group-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.filter-cat-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.83rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.13s, color 0.13s;
+  margin-bottom: 1px;
+}
+.filter-cat-btn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.filter-cat-btn.active {
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+}
+.filter-price-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+}
+.filter-price-input:focus {
+  border-color: var(--primary);
+}
+.filter-stars-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.filter-star-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.13s, color 0.13s;
+}
+.filter-star-btn:hover { background: var(--hover); color: var(--ink); }
+.filter-star-btn.active { background: var(--navy); color: #fff; font-weight: 600; }
+
+/* ---- Catalog main (right of sidebar) ---- */
+.catalog-main { flex: 1; min-width: 0; }
+
+/* ---- Responsive: collapse sidebar on small screens ---- */
+@media (max-width: 860px) {
+  .filter-toggle-row { display: flex; }
+  .catalog-layout { display: block; }
+  .filter-sidebar {
+    width: 100%;
+    display: none;
+    margin-bottom: 18px;
+  }
+  .catalog-layout.sidebar-open .filter-sidebar { display: block; }
+  .catalog-head { display: none; }
 }
 
 .chips {
@@ -744,7 +904,7 @@ h2 {
   transition: transform 0.3s ease;
 }
 .card:hover .card-mono {
-  transform: scale(1.08) rotate(-3deg);
+  transform: none;
 }
 .card-art[data-cat="Electronics"] .card-mono {
   background: linear-gradient(135deg, #2a4a86, #4f79c9);
@@ -2663,6 +2823,10 @@ h2 {
   object-fit: cover;
   border-radius: inherit;
   z-index: 1;
+  transition: transform 0.3s ease;
+}
+.card:hover .card-img {
+  transform: scale(1.07);
 }
 .card-tag {
   position: relative;
