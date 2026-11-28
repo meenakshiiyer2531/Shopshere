@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { api, inr, monogram } from "../api.js";
+import { api } from "../api.js";
+import ProductCard from "./ProductCard.jsx";
+
 export default function TasteStrip({ productId, notify }) {
   const [data, setData] = useState(null);
 
@@ -20,21 +21,11 @@ export default function TasteStrip({ productId, notify }) {
   return (
     <section className="taste">
       <div className="taste-head">
-        <h2>Taste DNA</h2>
-        <span className="taste-reason">{data.reason}</span>
+        <h2>You may also like</h2>
       </div>
-      <div className="taste-grid">
+      <div className="grid">
         {data.items.map((p) => (
-          <Link key={p.id} to={`/product/${p.id}`} className="taste-card">
-            <span className="taste-mono" data-cat={p.category}>
-              {monogram(p.name)}
-            </span>
-            <span className="taste-name">{p.name}</span>
-            <span className="taste-foot">
-              <span className="price-sm">{inr(p.price)}</span>
-              {p.freq ? <span className="taste-freq">bought together ×{p.freq}</span> : <span className="stars">★ {p.rating > 0 ? Number(p.rating).toFixed(1) : "—"}{p.review_count > 0 ? ` (${p.review_count})` : ""}</span>}
-            </span>
-          </Link>
+          <ProductCard key={p.id} product={p} onAdded={(x) => notify?.(`Added "${x.name}" to cart`)} />
         ))}
       </div>
     </section>

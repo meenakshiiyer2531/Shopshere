@@ -214,6 +214,10 @@ export default function ProductDetail({ notify }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setProduct(null);
+    setError("");
+    setQty(1);
     api.getProduct(id).then(setProduct).catch((e) => setError(e.message));
   }, [id]);
 
