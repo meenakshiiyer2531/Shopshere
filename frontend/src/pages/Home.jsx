@@ -6,6 +6,20 @@ import GlassBox from "../components/GlassBox.jsx";
 
 const CATEGORIES = ["All", "Electronics", "Fashion", "Home", "Books", "Beauty", "Sports", "Toys", "Grocery"];
 
+function SkeletonCard() {
+  return (
+    <div className="product-card skeleton-card" aria-hidden="true">
+      <div className="skel skel-img" />
+      <div className="skel-body">
+        <div className="skel skel-line skel-title" />
+        <div className="skel skel-line skel-subtitle" />
+        <div className="skel skel-line skel-price" />
+        <div className="skel skel-btn" />
+      </div>
+    </div>
+  );
+}
+
 export default function Home({ notify }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const category = searchParams.get("category") || "All";
@@ -67,6 +81,7 @@ export default function Home({ notify }) {
     <>
       <section className="hero">
         <div className="hero-content">
+          <div className="hero-free-badge">🚚 Free delivery on orders over ₹4,999</div>
           <h1>
             Great deals, <span className="accent">delivered fast.</span>
           </h1>
@@ -85,6 +100,15 @@ export default function Home({ notify }) {
           <button data-cat="Books" onClick={() => pickCategory("Books")}>Books</button>
         </div>
       </section>
+
+      {/* Trust bar */}
+      <div className="trust-bar">
+        <div className="trust-item"><span className="trust-icon">🔒</span>Secure payments</div>
+        <div className="trust-item"><span className="trust-icon">🚚</span>Fast delivery</div>
+        <div className="trust-item"><span className="trust-icon">↩️</span>Easy returns</div>
+        <div className="trust-item"><span className="trust-icon">🤖</span>AI-powered search</div>
+        <div className="trust-item"><span className="trust-icon">⭐</span>Verified reviews</div>
+      </div>
 
       <section id="catalog" className="catalog">
         <div className="catalog-head">
@@ -115,17 +139,22 @@ export default function Home({ notify }) {
           ))}
         </div>
 
-        {loading && <div className="state">Searching…</div>}
+        {loading && (
+          <div className="grid">
+            {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
+          </div>
+        )}
         {error && <div className="state state-error">{error}</div>}
         {!loading && !error && products.length === 0 && (
           <div className="state">No products match your search. Try the ✨ Ask AI assistant.</div>
         )}
 
         <div className="grid">
-          {products.map((p) => (
+          {products.map((p, i) => (
             <ProductCard
               key={p.id}
               product={p}
+              style={{ animationDelay: `${Math.min(i, 11) * 60}ms` }}
               onAdded={(prod) => notify(`Added "${prod.name}" to cart`)}
             />
           ))}

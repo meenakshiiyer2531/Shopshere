@@ -97,11 +97,23 @@ function DeliveryLogin({ onSuccess, notify }) {
   };
 
   return (
-    <div className="login-wrap">
-      <div className="login-card">
-        <h1>Delivery partner sign in</h1>
-        <p className="sub">View and update your assigned deliveries.</p>
-        <form onSubmit={submit} noValidate>
+    <div className="auth-page">
+      <div className="auth-brand" aria-hidden="true">
+        <div className="auth-brand-inner">
+          <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
+          <p className="auth-brand-tagline">Move it.<br />Track it.<br />Deliver it.</p>
+          <ul className="auth-brand-list">
+            <li>✦ View all your assigned deliveries</li>
+            <li>✦ Update delivery status in real time</li>
+            <li>✦ See buyer address &amp; phone instantly</li>
+            <li>✦ Track your full delivery history</li>
+          </ul>
+        </div>
+      </div>
+      <div className="auth-card">
+        <h1 style={{ fontSize: "1.6rem", fontWeight: 700, margin: 0 }}>Delivery partner sign in</h1>
+        <p className="sub" style={{ color: "var(--muted)", marginTop: 4 }}>View and update your assigned deliveries.</p>
+        <form onSubmit={submit} className="form" noValidate>
           <label>
             Email
             <input type="email" value={form.email} onChange={set("email")} autoComplete="email" className={errs.email ? "input-error" : ""} />
@@ -117,7 +129,7 @@ function DeliveryLogin({ onSuccess, notify }) {
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
-        <div className="login-hint">Accounts are created by the ShopSphere admin team.</div>
+        <p className="auth-switch" style={{ marginTop: 8 }}>Accounts are created by the ShopSphere admin team.</p>
       </div>
     </div>
   );

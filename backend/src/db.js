@@ -594,4 +594,93 @@ module.exports = {
       [productId]
     );
   },
+
+  // ---- Addresses (buyer address book) ----
+
+  async getAddresses(userId) {
+    const { rows } = await pool.query(
+      `SELECT * FROM addresses WHERE user_id = $1 ORDER BY is_default DESC, created_at ASC`,
+      [userId]
+    );
+    return rows;
+  },
+
+  async addAddress(userId, { label, door_no, street, area, district, state, pincode, is_default }) {
+    if (is_default) {
+      await pool.query(`UPDATE addresses SET is_default = FALSE WHERE user_id = $1`, [userId]);
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO addresses (user_id, label, door_no, street, area, district, state, pincode, is_default)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [userId, label || null, door_no || null, street || null, area || null,
+       district || null, state || null, pincode || null, is_default || false]
+    );
+    return rows[0];
+  },
+
+  async removeAddress(id, userId) {
+    const { rowCount } = await pool.query(
+      `DELETE FROM addresses WHERE id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+    return rowCount > 0;
+  },
+
+  async setDefaultAddress(id, userId) {
+    await pool.query(`UPDATE addresses SET is_default = FALSE WHERE user_id = $1`, [userId]);
+    const { rows } = await pool.query(
+      `UPDATE addresses SET is_default = TRUE WHERE id = $1 AND user_id = $2 RETURNING *`,
+      [id, userId]
+    );
+    return rows[0] || null;
+  },
+
+  // ---- Stored-procedure wrappers ----
+
+  // Atomic: stock-lock → order insert → order_items → payment → stock decrement.
+  // payment = { razorpayOrderId, razorpayPaymentId, currency } or null.
+  async placeOrderSP(items, customer, total, payment) {
+    const { rows } = await pool.query(
+      `SELECT place_order($1::jsonb, $2::jsonb, $3::integer, $4::jsonb) AS order_id`,
+      [JSON.stringify(items), JSON.stringify(customer), total,
+       payment ? JSON.stringify(payment) : null]
+    );
+    // Return full order row
+    const orderId = rows[0].order_id;
+    const { rows: orderRows } = await pool.query(
+      `SELECT o.*, u.name AS delivery_name, u.phone AS delivery_phone
+       FROM orders o
+       LEFT JOIN users u ON u.id = o.delivery_person_id
+       WHERE o.id = $1`,
+      [orderId]
+    );
+    return orderRows[0];
+  },
+
+  // Atomic: ownership check → status = Cancelled → stock restore.
+  // userEmail = null to skip ownership check (admin use).
+  async cancelOrderSafe(orderId, userEmail) {
+    await pool.query(
+      `SELECT cancel_order_safe($1, $2)`,
+      [orderId, userEmail || null]
+    );
+    const { rows } = await pool.query(
+      `SELECT o.*, u.name AS delivery_name, u.phone AS delivery_phone
+       FROM orders o
+       LEFT JOIN users u ON u.id = o.delivery_person_id
+       WHERE o.id = $1`,
+      [orderId]
+    );
+    return rows[0] || null;
+  },
+
+  // Atomic: mark application approved + insert supplier user.
+  // Caller must bcrypt the password before passing.
+  async approveSupplierApp(appId, userId, passwordHash) {
+    const { rows } = await pool.query(
+      `SELECT approve_supplier_app($1, $2, $3) AS user_id`,
+      [appId, userId, passwordHash]
+    );
+    return rows[0].user_id;
+  },
 };

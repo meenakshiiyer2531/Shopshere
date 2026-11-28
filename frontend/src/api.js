@@ -105,6 +105,28 @@ export const api = {
       body: JSON.stringify(body),
     }).then(handle),
 
+  // Address book (normalized addresses table)
+  getAddresses: () =>
+    fetch(`${BASE}/auth/addresses`, {
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+    }).then(handle),
+  addAddress: (body) =>
+    fetch(`${BASE}/auth/addresses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+      body: JSON.stringify(body),
+    }).then(handle),
+  removeAddress: (id) =>
+    fetch(`${BASE}/auth/addresses/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+    }).then(handle),
+  setDefaultAddress: (id) =>
+    fetch(`${BASE}/auth/addresses/${id}/default`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+    }).then(handle),
+
   // Admin login
   login: (body) =>
     fetch(`${BASE}/auth/login`, {
@@ -135,6 +157,9 @@ export const api = {
     addDeliveryPerson: (body) => fetch(`${BASE}/admin/delivery-persons`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(handle),
     assignDeliveryPerson: (orderId, deliveryPersonId) => fetch(`${BASE}/admin/orders/${orderId}/assign`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deliveryPersonId }) }).then(handle),
     getOrders: () => fetch(`${BASE}/admin/orders`).then(handle),
+    getApplications: () => fetch(`${BASE}/admin/supplier-applications`).then(handle),
+    approveApplication: (id, password) => fetch(`${BASE}/admin/supplier-applications/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve", password }) }).then(handle),
+    rejectApplication: (id) => fetch(`${BASE}/admin/supplier-applications/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reject" }) }).then(handle),
   },
 
   // Supplier-scoped calls (require Bearer token)

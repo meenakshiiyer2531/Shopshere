@@ -125,6 +125,49 @@ router.put("/change-password", require("../middleware/auth").requireRole("buyer"
   }
 });
 
+// GET /api/auth/addresses — buyer's saved addresses
+router.get("/addresses", require("../middleware/auth").requireRole("buyer"), async (req, res) => {
+  try {
+    const addrs = await db.getAddresses(req.user.id);
+    return res.json(addrs);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/auth/addresses — add a new address
+router.post("/addresses", require("../middleware/auth").requireRole("buyer"), async (req, res) => {
+  const { label, door_no, street, area, district, state, pincode, is_default } = req.body || {};
+  try {
+    const addr = await db.addAddress(req.user.id, { label, door_no, street, area, district, state, pincode, is_default });
+    return res.status(201).json(addr);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/auth/addresses/:id — remove an address
+router.delete("/addresses/:id", require("../middleware/auth").requireRole("buyer"), async (req, res) => {
+  try {
+    const ok = await db.removeAddress(req.params.id, req.user.id);
+    if (!ok) return res.status(404).json({ error: "Address not found." });
+    return res.status(204).end();
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/auth/addresses/:id/default — set as default address
+router.patch("/addresses/:id/default", require("../middleware/auth").requireRole("buyer"), async (req, res) => {
+  try {
+    const addr = await db.setDefaultAddress(req.params.id, req.user.id);
+    if (!addr) return res.status(404).json({ error: "Address not found." });
+    return res.json(addr);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/auth/user-login  { email, password }
 // Handles all non-admin roles — returns role so frontend can redirect accordingly.
 router.post("/user-login", async (req, res) => {

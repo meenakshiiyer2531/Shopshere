@@ -64,11 +64,23 @@ function AdminLogin({ onSuccess, notify }) {
   };
 
   return (
-    <div className="login-wrap">
-      <div className="login-card">
-        <h1>Sign in</h1>
-        <p className="sub">Admin access is required to manage the store.</p>
-        <form onSubmit={submit} noValidate>
+    <div className="auth-page">
+      <div className="auth-brand" aria-hidden="true">
+        <div className="auth-brand-inner">
+          <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
+          <p className="auth-brand-tagline">Manage the<br />entire store<br />effortlessly.</p>
+          <ul className="auth-brand-list">
+            <li>✦ Full product catalogue control</li>
+            <li>✦ Oversee &amp; manage all orders</li>
+            <li>✦ Assign delivery partners instantly</li>
+            <li>✦ Approve supplier applications</li>
+          </ul>
+        </div>
+      </div>
+      <div className="auth-card">
+        <h1 style={{ fontSize: "1.6rem", fontWeight: 700, margin: 0 }}>Admin sign in</h1>
+        <p className="sub" style={{ color: "var(--muted)", marginTop: 4 }}>Admin access is required to manage the store.</p>
+        <form onSubmit={submit} className="form" noValidate>
           <label>
             User ID
             <input value={form.userId} onChange={set("userId")} autoComplete="username" className={errs.userId ? "input-error" : ""} />
@@ -79,17 +91,14 @@ function AdminLogin({ onSuccess, notify }) {
             <PasswordInput value={form.password} onChange={set("password")} autoComplete="current-password" className={errs.password ? "input-error" : ""} />
             {errs.password && <span className="field-error">{errs.password}</span>}
           </label>
-
           {error && <div className="state state-error">{error}</div>}
-
           <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
-        <div className="login-hint">
-          Demo credentials — User ID: <strong>admin</strong>, Password:{" "}
-          <strong>1234</strong>
-        </div>
+        <p className="auth-switch" style={{ marginTop: 8 }}>
+          Demo credentials — User ID: <strong>admin</strong>, Password: <strong>1234</strong>
+        </p>
       </div>
     </div>
   );
@@ -129,6 +138,7 @@ function AdminPanel({ notify, onSignOut }) {
 
   const signOut = () => {
     sessionStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem("shopsphere_cart");
     window.dispatchEvent(new Event("sessionchange"));
     onSignOut();
   };
@@ -144,6 +154,14 @@ function AdminPanel({ notify, onSignOut }) {
     <div className="admin">
       <div className="admin-head">
         <h1>Admin dashboard</h1>
+        <button className="btn btn-ghost btn-sm" onClick={signOut} style={{ display:"flex", alignItems:"center", gap:6 }}>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          Sign out
+        </button>
       </div>
 
       <div className="stat-grid">

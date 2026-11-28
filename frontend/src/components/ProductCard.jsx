@@ -3,7 +3,7 @@ import { inr, monogram } from "../api.js";
 import { useCart } from "../context/CartContext.jsx";
 import { useWishlist } from "../context/WishlistContext.jsx";
 
-export default function ProductCard({ product, onAdded }) {
+export default function ProductCard({ product, onAdded, style }) {
   const { add } = useCart();
   const { toggle, has } = useWishlist();
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ export default function ProductCard({ product, onAdded }) {
   const price = inr(product.price);
 
   return (
-    <Link to={`/product/${product.id}`} className="card">
+    <Link to={`/product/${product.id}`} className="card card-animate" style={style}>
       <div className="card-art" data-cat={product.category}>
         <span className="card-mono">{monogram(product.name)}</span>
         {product.image_url && (

@@ -3229,3 +3229,335 @@ label select.input-error {
   .pf-avatar { width: 54px; height: 54px; font-size: 1.2rem; }
   .pf-hero-name { font-size: 1.1rem; }
 }
+
+/* ===== Animations ===== */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(26px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes shimmer {
+  0%   { background-position: -600px 0; }
+  100% { background-position: 600px 0; }
+}
+@keyframes accentPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.75; }
+}
+
+/* -- Hero entrance -- */
+.hero-content h1 {
+  animation: fadeSlideUp 0.65s cubic-bezier(.22,.68,0,1.2) both;
+}
+.hero-content p {
+  animation: fadeSlideUp 0.65s cubic-bezier(.22,.68,0,1.2) 0.14s both;
+}
+.hero-content .btn {
+  animation: fadeSlideUp 0.65s cubic-bezier(.22,.68,0,1.2) 0.28s both;
+}
+.hero-content .accent {
+  animation: accentPulse 3s ease-in-out 1s infinite;
+  display: inline-block;
+}
+
+/* -- Hero tiles stagger -- */
+.hero-tiles button:nth-child(1) { animation: fadeSlideUp 0.5s ease 0.10s both; }
+.hero-tiles button:nth-child(2) { animation: fadeSlideUp 0.5s ease 0.20s both; }
+.hero-tiles button:nth-child(3) { animation: fadeSlideUp 0.5s ease 0.30s both; }
+.hero-tiles button:nth-child(4) { animation: fadeSlideUp 0.5s ease 0.40s both; }
+
+/* -- Product card entrance (delay set via inline style) -- */
+.card-animate {
+  animation: fadeSlideUp 0.45s cubic-bezier(.22,.68,0,1.2) both;
+}
+
+/* -- Card hover lift -- */
+.card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.13);
+}
+
+/* -- Category chip hover -- */
+.chip {
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.chip:hover:not(.chip-active) {
+  transform: translateY(-2px);
+}
+
+/* ===== Skeleton loading cards ===== */
+.skeleton-card {
+  pointer-events: none;
+  animation: none !important;
+}
+.skel {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--border) 25%,
+    color-mix(in srgb, var(--border) 60%, var(--surface)) 50%,
+    var(--border) 75%
+  );
+  background-size: 600px 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skel-img  { width: 100%; aspect-ratio: 4/3; border-radius: 10px 10px 0 0; }
+.skel-body { padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.skel-line { height: 13px; }
+.skel-title    { width: 75%; }
+.skel-subtitle { width: 50%; }
+.skel-price    { width: 40%; height: 18px; }
+.skel-btn  { height: 36px; border-radius: 8px; margin-top: 4px; }
+
+/* ===== Global polish ===== */
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Input focus glow */
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Button active press */
+.btn:active { transform: scale(0.97); }
+.btn { transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s; }
+
+/* Better primary button */
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 80%, #c00) 100%);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.btn-primary:hover {
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-1px);
+}
+
+/* Page-level fade-in */
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+main > * { animation: pageFadeIn 0.4s ease both; }
+
+/* ===== Login / Register — split layout ===== */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+}
+.auth-brand {
+  background: linear-gradient(145deg, #16233b 0%, #1f3457 55%, #2a3d5f 100%);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 48px;
+}
+.auth-brand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 80%, rgba(224,85,43,.35), transparent 50%),
+    radial-gradient(circle at 80% 10%, rgba(217,148,54,.2), transparent 45%);
+  pointer-events: none;
+}
+.auth-brand-inner { position: relative; z-index: 1; color: #fff; }
+.auth-brand-logo {
+  font-family: var(--display);
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin-bottom: 24px;
+  letter-spacing: -0.02em;
+}
+.auth-brand-logo span { color: var(--accent); font-style: italic; font-size: 1.5rem; }
+.auth-brand-tagline {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 32px;
+  color: rgba(255,255,255,.92);
+}
+.auth-brand-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-brand-list li {
+  font-size: 0.9rem;
+  color: rgba(255,255,255,.75);
+  letter-spacing: 0.01em;
+}
+
+/* Auth card — right panel */
+.auth-card {
+  background: var(--surface);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 48px 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  min-height: 100vh;
+  animation: fadeSlideUp 0.5s ease both;
+}
+
+/* Auth tab underline animation */
+.auth-tab { position: relative; }
+.auth-tab::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  right: 50%;
+  height: 2px;
+  background: var(--accent);
+  transition: left 0.2s ease, right 0.2s ease;
+}
+.auth-tab.active::after { left: 0; right: 0; }
+
+@media (max-width: 768px) {
+  .auth-page { grid-template-columns: 1fr; }
+  .auth-brand { display: none; }
+  .auth-card { min-height: auto; padding: 36px 24px; border-radius: 16px; margin: 20px auto; max-width: 480px; width: 100%; border: 1px solid var(--border); min-height: initial; }
+}
+
+/* ===== Hero free delivery badge ===== */
+.hero-free-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.22);
+  color: #ffe9b0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 99px;
+  margin-bottom: 16px;
+  letter-spacing: 0.02em;
+  animation: fadeIn 0.5s ease 0.4s both;
+  backdrop-filter: blur(4px);
+}
+
+/* ===== Trust bar ===== */
+.trust-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  animation: fadeIn 0.5s ease 0.3s both;
+}
+.trust-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  padding: 12px 20px;
+  flex: 1;
+  justify-content: center;
+  border-right: 1px solid var(--border);
+  min-width: 120px;
+  transition: background 0.15s, color 0.15s;
+}
+.trust-item:last-child { border-right: none; }
+.trust-item:hover { background: var(--surface-2); color: var(--accent); }
+.trust-icon { font-size: 1rem; }
+@media (max-width: 700px) {
+  .trust-item { padding: 10px 12px; font-size: 0.72rem; min-width: 90px; }
+}
+
+/* ===== Admin stat card colors ===== */
+.stat-card:nth-child(1) { border-top: 3px solid #4f7cff; }
+.stat-card:nth-child(2) { border-top: 3px solid #22c55e; }
+.stat-card:nth-child(3) { border-top: 3px solid var(--accent); }
+.stat-card:nth-child(4) { border-top: 3px solid var(--gold); }
+.stat-card:nth-child(1) .stat-num { color: #4f7cff; }
+.stat-card:nth-child(2) .stat-num { color: #22c55e; }
+.stat-card:nth-child(3) .stat-num { color: var(--accent); }
+.stat-card:nth-child(4) .stat-num { color: var(--gold); }
+
+/* Admin section card */
+.admin > .admin-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  padding-bottom: 2px;
+}
+
+/* ===== Order / status badge polish ===== */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: transform 0.15s;
+}
+.status-badge:hover { transform: scale(1.04); }
+
+/* ===== Better empty state ===== */
+.empty {
+  animation: fadeSlideUp 0.4s ease both;
+}
+
+/* ===== Catalog section heading ===== */
+.catalog-head h2 {
+  position: relative;
+  display: inline-block;
+}
+.catalog-head h2::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 40px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+.catalog-head:hover h2::after { width: 100%; }
+
+/* ===== AI search badge glow ===== */
+.ai-search-badge {
+  background: linear-gradient(135deg, #7c5cff, #e0552b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 700;
+  font-size: 0.9rem;
+  animation: accentPulse 2.5s ease-in-out infinite;
+}

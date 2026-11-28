@@ -127,6 +127,290 @@ const SCHEMA = `
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (product_id, user_id)
   );
+
+  -- ---- Normalization: 3NF tables ----
+
+  -- Buyer address book (supports multiple saved addresses per user).
+  CREATE TABLE IF NOT EXISTS addresses (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label      TEXT,
+    door_no    TEXT,
+    street     TEXT,
+    area       TEXT,
+    district   TEXT,
+    state      TEXT,
+    pincode    TEXT,
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  -- Normalised order line items (extracted from orders.items JSONB).
+  -- product_id uses RESTRICT so we can't accidentally delete an ordered product.
+  CREATE TABLE IF NOT EXISTS order_items (
+    id         BIGSERIAL PRIMARY KEY,
+    order_id   TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id TEXT REFERENCES products(id) ON DELETE RESTRICT,
+    name       TEXT NOT NULL,
+    qty        INTEGER NOT NULL CHECK (qty > 0),
+    price      INTEGER NOT NULL CHECK (price >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  -- Razorpay payment record (one per order).
+  CREATE TABLE IF NOT EXISTS payments (
+    id                   BIGSERIAL PRIMARY KEY,
+    order_id             TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    razorpay_order_id    TEXT,
+    razorpay_payment_id  TEXT,
+    amount               INTEGER NOT NULL CHECK (amount >= 0),
+    currency             TEXT NOT NULL DEFAULT 'INR',
+    status               TEXT NOT NULL DEFAULT 'captured',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  -- ---- CHECK constraints (idempotent via DO blocks) ----
+
+  DO $$ BEGIN
+    ALTER TABLE products ADD CONSTRAINT chk_products_price CHECK (price  > 0);
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  DO $$ BEGIN
+    ALTER TABLE products ADD CONSTRAINT chk_products_stock CHECK (stock >= 0);
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  DO $$ BEGIN
+    ALTER TABLE orders ADD CONSTRAINT chk_orders_status CHECK (status IN (
+      'Confirmed','Processing','Shipped','Delivered','Cancelled'
+    ));
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  DO $$ BEGIN
+    ALTER TABLE orders ADD CONSTRAINT chk_orders_dstatus CHECK (delivery_status IN (
+      'Pending','Assigned','Picked Up','Out for Delivery','Delivered','Cancelled'
+    ));
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  DO $$ BEGIN
+    ALTER TABLE users ADD CONSTRAINT chk_users_role CHECK (role IN ('buyer','supplier','delivery'));
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  DO $$ BEGIN
+    ALTER TABLE supplier_applications ADD CONSTRAINT chk_app_status CHECK (status IN ('pending','approved','rejected'));
+  EXCEPTION WHEN duplicate_object THEN NULL; END; $$;
+
+  -- ---- Indexes ----
+
+  CREATE INDEX IF NOT EXISTS idx_orders_customer_email
+    ON orders ((customer->>'email'));
+
+  CREATE INDEX IF NOT EXISTS idx_orders_delivery_person_id
+    ON orders (delivery_person_id);
+
+  CREATE INDEX IF NOT EXISTS idx_products_supplier_id
+    ON products (supplier_id);
+
+  CREATE INDEX IF NOT EXISTS idx_products_category
+    ON products (category);
+
+  CREATE INDEX IF NOT EXISTS idx_order_items_order_id
+    ON order_items (order_id);
+
+  CREATE INDEX IF NOT EXISTS idx_order_items_product_id
+    ON order_items (product_id);
+
+  CREATE INDEX IF NOT EXISTS idx_payments_order_id
+    ON payments (order_id);
+
+  CREATE INDEX IF NOT EXISTS idx_addresses_user_id
+    ON addresses (user_id);
+
+  CREATE INDEX IF NOT EXISTS idx_users_role
+    ON users (role);
+
+  -- ---- Trigger: auto-sync product rating on review change ----
+
+  CREATE OR REPLACE FUNCTION sync_product_rating()
+  RETURNS TRIGGER LANGUAGE plpgsql AS $$
+  DECLARE v_pid TEXT;
+  BEGIN
+    v_pid := COALESCE(NEW.product_id, OLD.product_id);
+    UPDATE products SET
+      rating       = COALESCE((SELECT ROUND(AVG(rating)::numeric,1) FROM reviews WHERE product_id = v_pid), 0),
+      review_count = (SELECT COUNT(*) FROM reviews WHERE product_id = v_pid)
+    WHERE id = v_pid;
+    RETURN NULL;
+  END;
+  $$;
+
+  DROP TRIGGER IF EXISTS trg_product_rating ON reviews;
+  CREATE TRIGGER trg_product_rating
+    AFTER INSERT OR UPDATE OR DELETE ON reviews
+    FOR EACH ROW EXECUTE FUNCTION sync_product_rating();
+
+  -- ---- Stored procedures ----
+
+  -- place_order: atomic stock-check + order insert + order_items + payment.
+  -- Called by payment/verify after signature is confirmed.
+  -- Returns the new order id as TEXT.
+  CREATE OR REPLACE FUNCTION place_order(
+    p_items    JSONB,
+    p_customer JSONB,
+    p_total    INTEGER,
+    p_payment  JSONB
+  ) RETURNS TEXT LANGUAGE plpgsql AS $$
+  DECLARE
+    v_order_id TEXT;
+    v_elem     JSONB;
+    v_pid      TEXT;
+    v_qty      INTEGER;
+    v_stock    INTEGER;
+  BEGIN
+    -- Lock every product row in a consistent order (by id) to avoid deadlocks
+    FOR v_elem IN
+      SELECT value FROM jsonb_array_elements(p_items) ORDER BY value->>'id'
+    LOOP
+      v_pid  := v_elem->>'id';
+      v_qty  := (v_elem->>'qty')::INTEGER;
+
+      SELECT stock INTO v_stock
+      FROM products WHERE id = v_pid FOR UPDATE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Product % not found', v_pid;
+      END IF;
+      IF v_stock < v_qty THEN
+        RAISE EXCEPTION 'Insufficient stock for product %', v_pid
+          USING HINT = 'stock_error';
+      END IF;
+    END LOOP;
+
+    -- Generate order id using same makeId-style prefix
+    v_order_id := 'o_' || lower(substring(md5(random()::text || clock_timestamp()::text) FROM 1 FOR 8));
+
+    INSERT INTO orders (id, items, customer, total, status, delivery_status, date)
+    VALUES (v_order_id, p_items, p_customer, p_total, 'Confirmed', 'Pending', NOW());
+
+    -- Normalised line items + stock decrement
+    FOR v_elem IN SELECT value FROM jsonb_array_elements(p_items)
+    LOOP
+      v_pid := v_elem->>'id';
+      v_qty := (v_elem->>'qty')::INTEGER;
+
+      INSERT INTO order_items (order_id, product_id, name, qty, price)
+      VALUES (
+        v_order_id, v_pid,
+        v_elem->>'name',
+        v_qty,
+        (v_elem->>'price')::INTEGER
+      );
+
+      UPDATE products SET stock = stock - v_qty WHERE id = v_pid;
+    END LOOP;
+
+    -- Payment record (optional — only when Razorpay data supplied)
+    IF p_payment IS NOT NULL AND p_payment->>'razorpayPaymentId' IS NOT NULL THEN
+      INSERT INTO payments (order_id, razorpay_order_id, razorpay_payment_id, amount, currency)
+      VALUES (
+        v_order_id,
+        p_payment->>'razorpayOrderId',
+        p_payment->>'razorpayPaymentId',
+        p_total,
+        COALESCE(p_payment->>'currency', 'INR')
+      );
+    END IF;
+
+    RETURN v_order_id;
+  END;
+  $$;
+
+  -- cancel_order_safe: atomic status update + stock restore.
+  -- Raises an exception if the order cannot be cancelled.
+  CREATE OR REPLACE FUNCTION cancel_order_safe(p_order_id TEXT, p_user_email TEXT)
+  RETURNS BOOLEAN LANGUAGE plpgsql AS $$
+  DECLARE
+    v_order RECORD;
+    v_item  RECORD;
+  BEGIN
+    SELECT id, status, delivery_status, items, customer
+    INTO v_order
+    FROM orders WHERE id = p_order_id FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Order % not found', p_order_id;
+    END IF;
+
+    -- Buyer ownership check (admin passes NULL to skip)
+    IF p_user_email IS NOT NULL AND v_order.customer->>'email' != p_user_email THEN
+      RAISE EXCEPTION 'Order does not belong to this user';
+    END IF;
+
+    IF v_order.status = 'Cancelled' THEN
+      RAISE EXCEPTION 'Order is already cancelled';
+    END IF;
+
+    IF v_order.status = 'Delivered' OR v_order.delivery_status = 'Delivered' THEN
+      RAISE EXCEPTION 'Cannot cancel a delivered order';
+    END IF;
+
+    IF v_order.delivery_status NOT IN ('Pending', 'Assigned') THEN
+      RAISE EXCEPTION 'Cannot cancel: order is already being delivered (status: %)', v_order.delivery_status;
+    END IF;
+
+    UPDATE orders
+    SET status = 'Cancelled', delivery_status = 'Cancelled'
+    WHERE id = p_order_id;
+
+    -- Restore stock from normalised order_items (preferred)
+    FOR v_item IN SELECT product_id, qty FROM order_items WHERE order_id = p_order_id
+    LOOP
+      UPDATE products SET stock = stock + v_item.qty WHERE id = v_item.product_id;
+    END LOOP;
+
+    -- Fallback: restore from JSONB for legacy orders with no order_items rows
+    IF NOT EXISTS (SELECT 1 FROM order_items WHERE order_id = p_order_id) THEN
+      FOR v_item IN
+        SELECT (elem->>'id') AS product_id, (elem->>'qty')::INTEGER AS qty
+        FROM jsonb_array_elements(v_order.items) AS elem
+      LOOP
+        UPDATE products SET stock = stock + v_item.qty WHERE id = v_item.product_id;
+      END LOOP;
+    END IF;
+
+    RETURN TRUE;
+  END;
+  $$;
+
+  -- approve_supplier_app: atomically marks application approved and creates user.
+  -- Caller must pass a pre-hashed password.
+  CREATE OR REPLACE FUNCTION approve_supplier_app(
+    p_app_id        TEXT,
+    p_user_id       TEXT,
+    p_password_hash TEXT
+  ) RETURNS TEXT LANGUAGE plpgsql AS $$
+  DECLARE
+    v_app RECORD;
+  BEGIN
+    SELECT id, name, email, status INTO v_app
+    FROM supplier_applications WHERE id = p_app_id FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Application % not found', p_app_id;
+    END IF;
+
+    IF v_app.status != 'pending' THEN
+      RAISE EXCEPTION 'Application % is not pending (current: %)', p_app_id, v_app.status;
+    END IF;
+
+    UPDATE supplier_applications SET status = 'approved' WHERE id = p_app_id;
+
+    INSERT INTO users (id, name, email, password, role, status)
+    VALUES (p_user_id, v_app.name, v_app.email, p_password_hash, 'supplier', 'active')
+    ON CONFLICT (email) DO NOTHING;
+
+    RETURN p_user_id;
+  END;
+  $$;
 `;
 
 const PRODUCTS = [
@@ -323,7 +607,7 @@ const TEST_USERS = [
   // easy demo accounts
   { name: "Demo Buyer",        email: "buyer@gmail.com",      password: "1234",        role: "buyer" },
   { name: "TechVision Store",  email: "tech@supplier.com",    password: "supplier123", role: "supplier", phone: "9000011111" },
-  { name: "FashionHub India",  email: "fashion@supplier.com", paossword: "supplier123", role: "supplier", phone: "9000022222" },
+  { name: "FashionHub India",  email: "fashion@supplier.com", password: "supplier123", role: "supplier", phone: "9000022222" },
   { name: "Demo Supplier",     email: "supplier@gmail.com",   password: "1234",        role: "supplier", phone: "9000033333" },
   { name: "Karthik R",        email: "karthik@delivery.com", password: "delivery123", role: "delivery", phone: "9111100001" },
   { name: "Meena S",          email: "meena@delivery.com",   password: "delivery123", role: "delivery", phone: "9111100002" },

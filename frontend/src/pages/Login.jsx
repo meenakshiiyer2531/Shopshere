@@ -157,6 +157,20 @@ export default function Login({ notify }) {
 
   return (
     <div className="auth-page">
+      {/* Left brand panel (desktop only) */}
+      <div className="auth-brand" aria-hidden="true">
+        <div className="auth-brand-inner">
+          <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
+          <p className="auth-brand-tagline">Great deals,<br />delivered fast.</p>
+          <ul className="auth-brand-list">
+            <li>✦ 10,000+ products across 9 categories</li>
+            <li>✦ Free delivery on orders over ₹4,999</li>
+            <li>✦ Secure payments via Razorpay</li>
+            <li>✦ Real-time order tracking</li>
+          </ul>
+        </div>
+      </div>
+
       <div className="auth-card">
         <Link to="/" className="auth-logo">
           ShopSphere<span style={{ color: "var(--accent)", fontStyle: "italic", fontSize: "1rem" }}>.in</span>

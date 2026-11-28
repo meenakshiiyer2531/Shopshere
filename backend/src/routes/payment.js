@@ -86,25 +86,21 @@ router.post("/verify", async (req, res, next) => {
       return res.status(400).json({ error: "Order details are incomplete" });
     }
 
-    // Validate stock for every item before persisting the order.
-    for (const item of items) {
-      const product = await db.getProduct(item.id);
-      if (!product) {
-        return res.status(400).json({ error: `Product "${item.name}" no longer exists.` });
+    // Single atomic stored-procedure call:
+    // 1. Locks product rows in id order (prevents race conditions)
+    // 2. Checks stock for every item
+    // 3. Inserts orders + order_items + payments rows
+    // 4. Decrements stock
+    // If any step fails the whole transaction rolls back.
+    const order = await db.placeOrderSP(
+      items,
+      customer,
+      items.reduce((sum, i) => sum + i.price * i.qty, 0),
+      {
+        razorpayOrderId:   razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        currency:          "INR",
       }
-      if (product.stock < item.qty) {
-        return res.status(400).json({
-          error: `Only ${product.stock} unit${product.stock === 1 ? "" : "s"} of "${product.name}" in stock. Please update your cart.`,
-        });
-      }
-    }
-
-    const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-    const order = await db.addOrder({ items, customer, total });
-
-    // Deduct stock for each item now that the order is confirmed.
-    await Promise.all(
-      items.map((item) => db.decrementStock(item.id, item.qty))
     );
 
     res.status(201).json({ verified: true, order });

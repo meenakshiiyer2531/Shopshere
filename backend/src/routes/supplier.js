@@ -96,13 +96,11 @@ router.put("/change-password", auth, async (req, res) => {
   if (newPassword.length < 6)
     return res.status(400).json({ error: "Password must be at least 6 characters." });
   try {
-    const bcrypt = require("bcrypt");
     const user = await db.getUserById(req.user.id);
     if (!user) return res.status(404).json({ error: "User not found." });
-    const match = await bcrypt.compare(oldPassword, user.password);
+    const match = await db.checkPassword(oldPassword, user.password);
     if (!match) return res.status(401).json({ error: "Current password is incorrect." });
-    const hash = await bcrypt.hash(newPassword, 10);
-    await db.updateUserPassword(req.user.id, hash);
+    await db.updateUserPassword(req.user.id, newPassword);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

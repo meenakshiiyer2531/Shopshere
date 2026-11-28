@@ -73,7 +73,7 @@ router.patch("/:id/cancel", async (req, res, next) => {
     if (!token) return res.status(401).json({ error: "Sign in to cancel orders." });
     const user = getUser(token);
     if (!user || user.role !== "buyer") return res.status(401).json({ error: "Buyer access required." });
-    const updated = await db.cancelOrder(req.params.id, user.email);
+    const updated = await db.cancelOrderSafe(req.params.id, user.email);
     res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });

@@ -1,5 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
+const bcrypt = require("bcrypt");
 const db = require("../db");
 
 const router = express.Router();
@@ -52,6 +53,41 @@ router.patch("/orders/:id/assign", async (req, res) => {
     if (!order) return res.status(404).json({ error: "Order not found." });
     res.json(order);
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/admin/supplier-applications
+router.get("/supplier-applications", async (_req, res) => {
+  try {
+    res.json(await db.getSupplierApplications());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/supplier-applications/:id  { action: 'approve'|'reject', password? }
+// approve: uses approve_supplier_app stored procedure (atomic)
+router.patch("/supplier-applications/:id", async (req, res) => {
+  const { action, password } = req.body || {};
+  if (!["approve", "reject"].includes(action))
+    return res.status(400).json({ error: "action must be 'approve' or 'reject'." });
+  try {
+    if (action === "reject") {
+      const app = await db.updateApplicationStatus(req.params.id, "rejected");
+      if (!app) return res.status(404).json({ error: "Application not found." });
+      return res.json(app);
+    }
+    // approve — requires a password for the new supplier account
+    if (!password || password.length < 6)
+      return res.status(400).json({ error: "Password (min 6 chars) required to approve." });
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userId = await db.approveSupplierApp(req.params.id, makeId("u"), passwordHash);
+    res.json({ ok: true, userId });
+  } catch (err) {
+    if (err.message.includes("not found")) return res.status(404).json({ error: err.message });
+    if (err.message.includes("not pending")) return res.status(409).json({ error: err.message });
+    if (err.code === "23505") return res.status(409).json({ error: "Email already has an account." });
     res.status(500).json({ error: err.message });
   }
 });

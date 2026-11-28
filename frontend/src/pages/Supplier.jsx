@@ -60,11 +60,23 @@ function SupplierLogin({ onSuccess, notify }) {
   };
 
   return (
-    <div className="login-wrap">
-      <div className="login-card">
-        <h1>Supplier sign in</h1>
-        <p className="sub">Manage your products and track orders.</p>
-        <form onSubmit={submit} noValidate>
+    <div className="auth-page">
+      <div className="auth-brand" aria-hidden="true">
+        <div className="auth-brand-inner">
+          <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
+          <p className="auth-brand-tagline">List it.<br />Sell it.<br />Grow it.</p>
+          <ul className="auth-brand-list">
+            <li>✦ Add &amp; manage your product catalogue</li>
+            <li>✦ Track every order containing your items</li>
+            <li>✦ Monitor revenue excluding cancellations</li>
+            <li>✦ Apply from the homepage to get started</li>
+          </ul>
+        </div>
+      </div>
+      <div className="auth-card">
+        <h1 style={{ fontSize: "1.6rem", fontWeight: 700, margin: 0 }}>Supplier sign in</h1>
+        <p className="sub" style={{ color: "var(--muted)", marginTop: 4 }}>Manage your products and track orders.</p>
+        <form onSubmit={submit} className="form" noValidate>
           <label>
             Email
             <input type="email" value={form.email} onChange={set("email")} autoComplete="email" className={errs.email ? "input-error" : ""} />
@@ -80,10 +92,10 @@ function SupplierLogin({ onSuccess, notify }) {
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
-        <div className="login-hint">
+        <p className="auth-switch" style={{ marginTop: 8 }}>
           Don&rsquo;t have an account?{" "}
           <a href="/" className="link-btn">Apply from the homepage</a>
-        </div>
+        </p>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@
     "dev": "node --watch server.js",
     "db:init": "node scripts/init-db.js",
     "seed:catalog": "node scripts/seed-catalog.js",
+    "seed:reviews": "node scripts/seed-reviews.js",
     "test": "node --test"
   },
   "author": "V Meenakshi Iyer (2025SL70043), Mercy Mary (2025SL70044)",

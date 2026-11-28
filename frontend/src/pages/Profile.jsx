@@ -382,6 +382,7 @@ export default function Profile({ notify }) {
   const signOut = () => {
     if (session.tokenKey) sessionStorage.removeItem(session.tokenKey);
     sessionStorage.removeItem(session.userKey);
+    localStorage.removeItem("shopsphere_cart");
     window.dispatchEvent(new Event("sessionchange"));
     notify("Signed out");
     navigate("/");

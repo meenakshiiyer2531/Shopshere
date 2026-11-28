@@ -1,20 +1,38 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
-/**
- * CartContext — holds the shopping cart and persists it to localStorage
- * (the browser-side "local storage" layer for this assignment).
- */
 const CartContext = createContext(null);
 const STORAGE_KEY = "shopsphere_cart";
 
+function isLoggedIn() {
+  return !!(
+    sessionStorage.getItem("shopsphere_user_token") ||
+    sessionStorage.getItem("shopsphere_supplier_token") ||
+    sessionStorage.getItem("shopsphere_delivery_token") ||
+    sessionStorage.getItem("shopsphere_admin")
+  );
+}
+
 export function CartProvider({ children }) {
   const [items, setItems] = useState(() => {
+    if (!isLoggedIn()) return [];
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
     } catch {
       return [];
     }
   });
+
+  // Clear cart when user signs out
+  useEffect(() => {
+    const sync = () => {
+      if (!isLoggedIn()) {
+        setItems([]);
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    };
+    window.addEventListener("sessionchange", sync);
+    return () => window.removeEventListener("sessionchange", sync);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
