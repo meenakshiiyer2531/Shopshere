@@ -3893,3 +3893,18 @@ main > * { animation: pageFadeIn 0.4s ease both; }
   height: 100%;
   object-fit: cover;
 }
+
+
+/* one-click demo login button */
+.btn-demo {
+  margin-top: 10px;
+  background: #fff;
+  border: 1.5px dashed var(--accent, #e2672a);
+  color: var(--accent, #e2672a);
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-demo:hover:not(:disabled) {
+  background: var(--accent, #e2672a);
+  color: #fff;
+}
