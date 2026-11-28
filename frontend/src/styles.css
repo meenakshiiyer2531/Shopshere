@@ -163,15 +163,30 @@ h2 {
   background: transparent;
 }
 .btn-add {
-  padding: 8px 16px;
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
+  padding: 9px 18px;
+  background: linear-gradient(180deg, #ffd27a 0%, #f7a823 55%, #ec8f17 100%);
+  border: 1px solid #e08c12;
+  color: #2a1a05;
   font-size: 0.82rem;
+  font-weight: 700;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(236, 143, 23, 0.35), inset 0 1px 0 rgba(255,255,255,0.5);
+  transition: transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 .btn-add:hover {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(180deg, #ffd98f 0%, #f9b43a 55%, #f0981d 100%);
+  border-color: #d9870f;
+  color: #2a1a05;
+  filter: brightness(1.02);
+  box-shadow: 0 4px 12px rgba(236, 143, 23, 0.45), inset 0 1px 0 rgba(255,255,255,0.6);
+}
+.btn-add:active { transform: translateY(1px) scale(0.99); }
+.btn-add:disabled {
+  background: #e7e3db;
+  border-color: #dcd6cc;
+  color: #a79f92;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 .btn-lg {
   padding: 13px 28px;
@@ -194,7 +209,7 @@ h2 {
    ============================================================ */
 .az-header {
   position: sticky;
-  top: 0;
+  top: 38px;
   z-index: 60;
   box-shadow: 0 2px 20px -8px rgba(33, 28, 23, 0.4);
 }
@@ -3815,6 +3830,12 @@ main > * { animation: pageFadeIn 0.4s ease both; }
 
 /* ---- Black Friday sale banner + sale pricing ---- */
 .bf-banner {
+  position: sticky;
+  top: 0;
+  z-index: 61;
+  height: 38px;
+  display: flex;
+  align-items: center;
   background: linear-gradient(90deg, #0b0b0f 0%, #1a1a2e 50%, #0b0b0f 100%);
   color: #ffd54a;
   overflow: hidden;
