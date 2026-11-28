@@ -45,7 +45,11 @@ export default function Cart() {
             const atMax = i.qty >= maxStock;
             return (
               <div key={i.id} className="cart-row">
-                <div className="cart-thumb">{monogram(i.name)}</div>
+                <div className="cart-thumb" data-cat={i.category}>
+                  {i.image_url
+                    ? <img src={i.image_url} alt="" className="cart-thumb-img" onError={(e) => e.currentTarget.remove()} />
+                    : monogram(i.name)}
+                </div>
                 <div className="cart-row-info">
                   <h3>{i.name}</h3>
                   <span className="muted">{inr(i.price)} each</span>
