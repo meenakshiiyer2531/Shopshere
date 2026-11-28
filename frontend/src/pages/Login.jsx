@@ -193,26 +193,6 @@ export default function Login({ notify }) {
 
   const switchTab = (t) => { setTab(t); setForm(BLANK); setErrs({}); setError(""); setForgotDone(false); setForgotForm({ email: "", newPassword: "", confirm: "" }); setForgotErrs({}); };
 
-  const demoLogin = async () => {
-    setError("");
-    setBusy(true);
-    try {
-      const data = await api.userLogin({ email: "demo", password: "demo" });
-      sessionStorage.removeItem("shopsphere_supplier_token");
-      sessionStorage.removeItem("shopsphere_supplier_user");
-      sessionStorage.removeItem("shopsphere_delivery_token");
-      sessionStorage.removeItem("shopsphere_delivery_user");
-      sessionStorage.removeItem("shopsphere_admin");
-      sessionStorage.setItem(USER_TOKEN_KEY, data.token);
-      sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
-      window.dispatchEvent(new Event("sessionchange"));
-      notify(`Welcome, ${data.user.name.split(" ")[0]}!`);
-      navigate("/", { replace: true });
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="auth-page">
@@ -366,12 +346,6 @@ export default function Login({ notify }) {
                 {busy ? "Please wait…" : tab === "login" ? "Sign in" : "Create account"}
               </button>
             </form>
-
-            {tab === "login" && (
-              <button type="button" className="btn btn-demo btn-block" onClick={demoLogin} disabled={busy}>
-                ▶ Try the live demo (one click)
-              </button>
-            )}
 
             {tab === "login" ? (
               <p className="auth-switch">New here? <button className="link-btn" onClick={() => switchTab("register")}>Create an account</button></p>
