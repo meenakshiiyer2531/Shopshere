@@ -12,13 +12,6 @@ import GlassBox from "./GlassBox.jsx";
  * replies and shows real, clickable product cards (open the product, add to
  * cart) plus the live SQL behind every answer (the "glass box").
  */
-const SUGGESTIONS = [
-  "wireless headphones under 10000",
-  "a gift for a coffee lover",
-  "home office setup for 20000",
-  "where is my order?",
-];
-
 function ProductResult({ p, onAdd }) {
   return (
     <div className="ai-prod">
@@ -28,7 +21,7 @@ function ProductResult({ p, onAdd }) {
       <Link to={`/product/${p.id}`} className="ai-prod-main">
         <span className="ai-prod-name">{p.name}</span>
         <span className="ai-prod-sub">
-          {p.category} · <span className="stars">★ {p.rating || "—"}</span>
+          {p.category} · <span className="stars">★ {p.rating > 0 ? Number(p.rating).toFixed(1) : "—"}{p.review_count > 0 ? ` (${p.review_count})` : ""}</span>
         </span>
       </Link>
       <span className="ai-prod-price">{inr(p.price)}</span>
@@ -39,18 +32,46 @@ function ProductResult({ p, onAdd }) {
   );
 }
 
+function getGreeting() {
+  const user = JSON.parse(sessionStorage.getItem("shopsphere_user") || "null");
+  const firstName = user?.name?.split(" ")[0];
+  return firstName
+    ? `Hi ${firstName}! I'm your ShopSphere assistant. Ask me about products, your orders, or anything else.`
+    : "Hi! I'm your ShopSphere assistant. Tell me what you're after — a product, a gift idea, a budget, or help with an order.";
+}
+
+function getSuggestions() {
+  const isLoggedIn = !!sessionStorage.getItem("shopsphere_user_token");
+  return isLoggedIn
+    ? ["wireless headphones under 10000", "a gift for a coffee lover", "home office setup for 20000", "where is my order?"]
+    : ["wireless headphones under 10000", "a gift for a coffee lover", "home office setup for 20000", "top rated electronics"];
+}
+
 export default function AIAssistant({ notify }) {
   const { add } = useCart();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msgs, setMsgs] = useState([
-    {
-      from: "bot",
-      text: "Hi! I'm your ShopSphere assistant. Tell me what you're after — a product, a gift idea, a budget, or help with an order.",
-    },
-  ]);
+  const [msgs, setMsgs] = useState(() => [{ from: "bot", text: getGreeting() }]);
+  const [suggestions, setSuggestions] = useState(getSuggestions);
   const endRef = useRef(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setSuggestions(getSuggestions());
+      setMsgs((prev) =>
+        prev.length === 1 && prev[0].from === "bot"
+          ? [{ from: "bot", text: getGreeting() }]
+          : prev
+      );
+    };
+    window.addEventListener("sessionchange", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("sessionchange", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -154,7 +175,7 @@ export default function AIAssistant({ notify }) {
                       Ticket #{m.ticket.id} · {m.ticket.status}
                     </div>
                   )}
-                  {m.sql && <GlassBox sql={m.sql} engine={m.engine} />}
+                  {m.sql && sessionStorage.getItem("shopsphere_admin") === "1" && <GlassBox sql={m.sql} engine={m.engine} />}
                 </div>
               ))}
               {busy && (
@@ -170,7 +191,7 @@ export default function AIAssistant({ notify }) {
 
           {msgs.length <= 1 && (
             <div className="ai-examples">
-              {SUGGESTIONS.map((ex) => (
+              {suggestions.map((ex) => (
                 <button key={ex} className="ai-ex" onClick={() => send(ex)} disabled={busy}>
                   {ex}
                 </button>

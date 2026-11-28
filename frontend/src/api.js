@@ -31,8 +31,10 @@ export const api = {
   deleteProduct: (id) =>
     fetch(`${BASE}/products/${id}`, { method: "DELETE" }).then(handle),
 
-  // Orders
-  listOrders: () => fetch(`${BASE}/orders`).then(handle),
+  // Orders — buyer sees only their own orders (requires user token)
+  listOrders: () => fetch(`${BASE}/orders`, {
+    headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+  }).then(handle),
   createOrder: (body) =>
     fetch(`${BASE}/orders`, {
       method: "POST",
@@ -44,6 +46,11 @@ export const api = {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
+    }).then(handle),
+  cancelOrder: (id) =>
+    fetch(`${BASE}/orders/${id}/cancel`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
     }).then(handle),
   deleteOrder: (id) =>
     fetch(`${BASE}/orders/${id}`, { method: "DELETE" }).then(handle),
@@ -62,6 +69,42 @@ export const api = {
       body: JSON.stringify(body),
     }).then(handle),
 
+  // User login & registration (buyers)
+  userLogin: (body) =>
+    fetch(`${BASE}/auth/user-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(handle),
+  register: (body) =>
+    fetch(`${BASE}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(handle),
+  resetPassword: (body) =>
+    fetch(`${BASE}/auth/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(handle),
+  getProfile: () =>
+    fetch(`${BASE}/auth/profile`, {
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+    }).then(handle),
+  updateProfile: (body) =>
+    fetch(`${BASE}/auth/profile`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+      body: JSON.stringify(body),
+    }).then(handle),
+  changePassword: (body) =>
+    fetch(`${BASE}/auth/change-password`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+      body: JSON.stringify(body),
+    }).then(handle),
+
   // Admin login
   login: (body) =>
     fetch(`${BASE}/auth/login`, {
@@ -70,15 +113,89 @@ export const api = {
       body: JSON.stringify(body),
     }).then(handle),
 
+  // Supplier login
+  supplierLogin: (body) =>
+    fetch(`${BASE}/auth/supplier-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(handle),
+
+  // Delivery login
+  deliveryLogin: (body) =>
+    fetch(`${BASE}/auth/delivery-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(handle),
+
+  // Admin-scoped calls (no token validation on backend currently — matches existing pattern)
+  admin: {
+    getDeliveryPersons: () => fetch(`${BASE}/admin/delivery-persons`).then(handle),
+    addDeliveryPerson: (body) => fetch(`${BASE}/admin/delivery-persons`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(handle),
+    assignDeliveryPerson: (orderId, deliveryPersonId) => fetch(`${BASE}/admin/orders/${orderId}/assign`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deliveryPersonId }) }).then(handle),
+    getOrders: () => fetch(`${BASE}/admin/orders`).then(handle),
+  },
+
+  // Supplier-scoped calls (require Bearer token)
+  supplier: {
+    getProfile: () => fetch(`${BASE}/supplier/profile`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` } }).then(handle),
+    updateProfile: (body) => fetch(`${BASE}/supplier/profile`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` }, body: JSON.stringify(body) }).then(handle),
+    changePassword: (body) => fetch(`${BASE}/supplier/change-password`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` }, body: JSON.stringify(body) }).then(handle),
+    getProducts: () => fetch(`${BASE}/supplier/products`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` } }).then(handle),
+    addProduct: (body) => fetch(`${BASE}/supplier/products`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` }, body: JSON.stringify(body) }).then(handle),
+    updateProduct: (id, body) => fetch(`${BASE}/supplier/products/${id}`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` }, body: JSON.stringify(body) }).then(handle),
+    deleteProduct: (id) => fetch(`${BASE}/supplier/products/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` } }).then(handle),
+    getOrders: () => fetch(`${BASE}/supplier/orders`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_supplier_token")}` } }).then(handle),
+  },
+
+  // Delivery-scoped calls (require Bearer token)
+  delivery: {
+    getProfile: () => fetch(`${BASE}/delivery/profile`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` } }).then(handle),
+    updateProfile: (body) => fetch(`${BASE}/delivery/profile`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` }, body: JSON.stringify(body) }).then(handle),
+    changePassword: (body) => fetch(`${BASE}/delivery/change-password`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` }, body: JSON.stringify(body) }).then(handle),
+    getOrders: () => fetch(`${BASE}/delivery/orders`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` } }).then(handle),
+    updateStatus: (id, deliveryStatus) => fetch(`${BASE}/delivery/orders/${id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` }, body: JSON.stringify({ deliveryStatus }) }).then(handle),
+    getHistory: () => fetch(`${BASE}/delivery/history`, { headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_delivery_token")}` } }).then(handle),
+  },
+
+  reviews: {
+    get: (productId) => {
+      const token = sessionStorage.getItem("shopsphere_user_token");
+      return fetch(`${BASE}/reviews/${productId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }).then(handle);
+    },
+    post: (productId, body) => fetch(`${BASE}/reviews/${productId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+      body: JSON.stringify(body),
+    }).then(handle),
+    put: (productId, body) => fetch(`${BASE}/reviews/${productId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+      body: JSON.stringify(body),
+    }).then(handle),
+    delete: (productId) => fetch(`${BASE}/reviews/${productId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${sessionStorage.getItem("shopsphere_user_token")}` },
+    }).then(handle),
+  },
+
   // ShopSphere AI (glass-box AI layer)
   ai: {
     status: () => fetch(`${BASE}/ai/status`).then(handle),
-    chat: (message) =>
-      fetch(`${BASE}/ai/chat`, {
+    chat: (message) => {
+      const token = sessionStorage.getItem("shopsphere_user_token");
+      return fetch(`${BASE}/ai/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ message }),
-      }).then(handle),
+      }).then(handle);
+    },
     ask: (nl) =>
       fetch(`${BASE}/ai/ask`, {
         method: "POST",

@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, inr, monogram } from "../api.js";
-import GlassBox from "./GlassBox.jsx";
-
-/**
- * TasteStrip — the explainable recommender (feature F3). Shows "frequently
- * bought together" products mined from the orders.items JSONB with a
- * self-referential SQL query, falling back to top-rated picks (cold start).
- * Each strip states, in plain language, WHY these items are shown.
- */
 export default function TasteStrip({ productId, notify }) {
   const [data, setData] = useState(null);
 
@@ -40,20 +32,11 @@ export default function TasteStrip({ productId, notify }) {
             <span className="taste-name">{p.name}</span>
             <span className="taste-foot">
               <span className="price-sm">{inr(p.price)}</span>
-              {p.freq ? <span className="taste-freq">bought together ×{p.freq}</span> : <span className="stars">★ {p.rating}</span>}
+              {p.freq ? <span className="taste-freq">bought together ×{p.freq}</span> : <span className="stars">★ {p.rating > 0 ? Number(p.rating).toFixed(1) : "—"}{p.review_count > 0 ? ` (${p.review_count})` : ""}</span>}
             </span>
           </Link>
         ))}
       </div>
-      <GlassBox
-        sql={data.sql}
-        label="See the recommendation query"
-        note={
-          data.basis === "co-purchase"
-            ? "Mined from past orders: products appearing in the same orders as this one (JSONB self-join)."
-            : "Cold-start fallback: top-rated products in the same category."
-        }
-      />
     </section>
   );
 }

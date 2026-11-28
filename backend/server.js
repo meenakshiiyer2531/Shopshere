@@ -16,6 +16,10 @@ const ordersRouter = require("./src/routes/orders");
 const paymentRouter = require("./src/routes/payment");
 const authRouter = require("./src/routes/auth");
 const aiRouter = require("./src/routes/ai");
+const supplierRouter = require("./src/routes/supplier");
+const deliveryRouter = require("./src/routes/delivery");
+const adminRouter = require("./src/routes/admin");
+const reviewsRouter = require("./src/routes/reviews");
 
 const app = express();
 
@@ -37,6 +41,10 @@ app.use("/api/orders", ordersRouter);
 app.use("/api/payment", paymentRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/ai", aiRouter);
+app.use("/api/supplier", supplierRouter);
+app.use("/api/delivery", deliveryRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/reviews", reviewsRouter);
 
 // 404 fallback
 app.use((_req, res) => res.status(404).json({ error: "Not found" }));

@@ -14,14 +14,12 @@ export default function Home({ notify }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [ai, setAi] = useState(null); // { sql, engine } when an AI search ran
+  const [ai, setAi] = useState(null);
 
   useEffect(() => {
     setLoading(true);
     setAi(null);
 
-    // Natural-language search: route the top search bar through the AI, which
-    // compiles it to safe SQL. Falls back to a plain keyword search on error.
     if (q) {
       (async () => {
         try {
@@ -55,7 +53,7 @@ export default function Home({ notify }) {
 
   const pickCategory = (c) => {
     const next = new URLSearchParams(searchParams);
-    next.delete("q"); // switching category starts a fresh browse
+    next.delete("q");
     if (c === "All") next.delete("category");
     else next.set("category", c);
     setSearchParams(next);
@@ -80,11 +78,11 @@ export default function Home({ notify }) {
             Shop all deals
           </a>
         </div>
-        <div className="hero-tiles" aria-hidden>
-          <span data-cat="Electronics">Electronics</span>
-          <span data-cat="Fashion">Fashion</span>
-          <span data-cat="Home">Home</span>
-          <span data-cat="Books">Books</span>
+        <div className="hero-tiles" aria-hidden="false">
+          <button data-cat="Electronics" onClick={() => pickCategory("Electronics")}>Electronics</button>
+          <button data-cat="Fashion" onClick={() => pickCategory("Fashion")}>Fashion</button>
+          <button data-cat="Home" onClick={() => pickCategory("Home")}>Home</button>
+          <button data-cat="Books" onClick={() => pickCategory("Books")}>Books</button>
         </div>
       </section>
 
@@ -99,7 +97,9 @@ export default function Home({ notify }) {
         {q && ai && (
           <div className="ai-search-note">
             <span className="ai-search-badge">✨ AI search</span>
-            <GlassBox sql={ai.sql} label="See the SQL this search generated" />
+            {sessionStorage.getItem("shopsphere_admin") === "1" && (
+              <GlassBox sql={ai.sql} label="See the SQL this search generated" />
+            )}
           </div>
         )}
 
@@ -134,3 +134,4 @@ export default function Home({ notify }) {
     </>
   );
 }
+

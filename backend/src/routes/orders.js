@@ -1,13 +1,19 @@
 /** Order routes — create an order, list history, and admin status/delete. */
 const express = require("express");
 const db = require("../db");
+const { getUser } = require("../middleware/auth");
 
 const router = express.Router();
 
-// GET /api/orders
-router.get("/", async (_req, res, next) => {
+// GET /api/orders — requires buyer token, returns only that user's orders
+router.get("/", async (req, res, next) => {
   try {
-    res.json(await db.getOrders());
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+    if (!token) return res.status(401).json({ error: "Sign in to view your orders." });
+    const user = getUser(token);
+    if (!user || user.role !== "buyer") return res.status(401).json({ error: "Sign in to view your orders." });
+    res.json(await db.getOrdersByEmail(user.email));
   } catch (err) {
     next(err);
   }
@@ -56,6 +62,21 @@ router.delete("/:id", async (req, res, next) => {
     res.status(204).end();
   } catch (err) {
     next(err);
+  }
+});
+
+// PATCH /api/orders/:id/cancel — buyer cancels their own order (only while Pending)
+router.patch("/:id/cancel", async (req, res, next) => {
+  try {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+    if (!token) return res.status(401).json({ error: "Sign in to cancel orders." });
+    const user = getUser(token);
+    if (!user || user.role !== "buyer") return res.status(401).json({ error: "Buyer access required." });
+    const updated = await db.cancelOrder(req.params.id, user.email);
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, inr } from "../api.js";
-import GlassBox from "./GlassBox.jsx";
 
-/**
- * PriceMeter — the Fair-Price Meter (feature F4). Shows, at a glance, where
- * this product's price sits within its category, computed with a SQL window
- * function (PERCENT_RANK). One number anyone understands: "cheaper than N%".
- */
 export default function PriceMeter({ productId }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
@@ -17,22 +11,17 @@ export default function PriceMeter({ productId }) {
       .priceMeter(productId)
       .then((d) => alive && setData(d))
       .catch(() => alive && setErr(true));
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [productId]);
 
   if (err || !data) return null;
 
-  // Position of this product's price along the category min..max range.
   const span = Math.max(1, data.max - data.min);
   const pos = Math.min(100, Math.max(0, ((data.price - data.min) / span) * 100));
   const verdict =
-    data.cheaperThanPct >= 60
-      ? "Great price"
-      : data.cheaperThanPct >= 35
-      ? "Fair price"
-      : "Premium price";
+    data.cheaperThanPct >= 60 ? "Great price"
+    : data.cheaperThanPct >= 35 ? "Fair price"
+    : "Premium price";
 
   return (
     <div className="pricemeter">
@@ -52,12 +41,7 @@ export default function PriceMeter({ productId }) {
         <span>avg {inr(data.avg)}</span>
         <span>high {inr(data.max)}</span>
       </div>
-
-      <GlassBox
-        sql={data.sql}
-        label="How we calculated this"
-        note={`A SQL window function (PERCENT_RANK) ranks this product's price among ${data.count} ${data.category} items.`}
-      />
+      <span className="pm-based-on">Based on {data.count} {data.category} products</span>
     </div>
   );
 }

@@ -1,9 +1,25 @@
 import { Link } from "react-router-dom";
-import { inr, monogram } from "../api.js";
+import { useEffect, useState } from "react";
+import { api, inr, monogram } from "../api.js";
 import { useCart } from "../context/CartContext.jsx";
 
 export default function Cart() {
   const { items, setQty, remove, total, clear } = useCart();
+  const [stockMap, setStockMap] = useState({});
+  const [stockLoaded, setStockLoaded] = useState(false);
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    setStockLoaded(false);
+    Promise.all(items.map((i) => api.getProduct(i.id)))
+      .then((products) => {
+        const map = {};
+        for (const p of products) if (p) map[p.id] = p.stock;
+        setStockMap(map);
+        setStockLoaded(true);
+      })
+      .catch(() => setStockLoaded(true));
+  }, [items.map((i) => i.id).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (items.length === 0) {
     return (
@@ -24,24 +40,29 @@ export default function Cart() {
       <h1>Your cart</h1>
       <div className="cart-grid">
         <div className="cart-items">
-          {items.map((i) => (
-            <div key={i.id} className="cart-row">
-              <div className="cart-thumb">{monogram(i.name)}</div>
-              <div className="cart-row-info">
-                <h3>{i.name}</h3>
-                <span className="muted">{inr(i.price)} each</span>
+          {items.map((i) => {
+            const maxStock = stockLoaded ? (stockMap[i.id] ?? Infinity) : Infinity;
+            const atMax = i.qty >= maxStock;
+            return (
+              <div key={i.id} className="cart-row">
+                <div className="cart-thumb">{monogram(i.name)}</div>
+                <div className="cart-row-info">
+                  <h3>{i.name}</h3>
+                  <span className="muted">{inr(i.price)} each</span>
+                  {atMax && maxStock !== Infinity && (
+                    <span className="stock-warn">Only {maxStock} in stock</span>
+                  )}
+                </div>
+                <div className="qty">
+                  <button onClick={() => setQty(i.id, i.qty - 1)}>−</button>
+                  <span>{i.qty}</span>
+                  <button onClick={() => setQty(i.id, i.qty + 1)} disabled={atMax}>+</button>
+                </div>
+                <div className="cart-row-total">{inr(i.price * i.qty)}</div>
+                <button className="remove" onClick={() => remove(i.id)}>✕</button>
               </div>
-              <div className="qty">
-                <button onClick={() => setQty(i.id, i.qty - 1)}>−</button>
-                <span>{i.qty}</span>
-                <button onClick={() => setQty(i.id, i.qty + 1)}>+</button>
-              </div>
-              <div className="cart-row-total">{inr(i.price * i.qty)}</div>
-              <button className="remove" onClick={() => remove(i.id)}>
-                ✕
-              </button>
-            </div>
-          ))}
+            );
+          })}
           <button className="btn btn-ghost cart-clear" onClick={clear}>
             Clear cart
           </button>

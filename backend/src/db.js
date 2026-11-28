@@ -7,6 +7,8 @@
  * Postgres) instead of db.json.
  */
 const pool = require("./pool");
+const bcrypt = require("bcrypt");
+const SALT_ROUNDS = 10;
 
 // Generate a short unique id with a prefix, e.g. "p" -> "p1a2b3c".
 function makeId(prefix) {
@@ -23,7 +25,10 @@ module.exports = {
   // ---- Products ----
   async getProducts() {
     const { rows } = await pool.query(
-      "SELECT * FROM products ORDER BY created_at ASC, id ASC"
+      `SELECT p.*, u.name AS supplier_name
+       FROM products p
+       LEFT JOIN users u ON u.id = p.supplier_id
+       ORDER BY p.created_at ASC, p.id ASC`
     );
     return scrub(rows);
   },
@@ -36,8 +41,8 @@ module.exports = {
   async addProduct(product) {
     const id = makeId("p");
     const { rows } = await pool.query(
-      `INSERT INTO products (id, name, price, category, stock, rating, description)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO products (id, name, price, category, stock, rating, description, image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         id,
@@ -47,13 +52,14 @@ module.exports = {
         product.stock ?? 0,
         product.rating ?? 0,
         product.description ?? "",
+        product.image_url ?? null,
       ]
     );
     return rows[0];
   },
 
   async updateProduct(id, patch) {
-    const fields = ["name", "price", "category", "stock", "rating", "description"];
+    const fields = ["name", "price", "category", "stock", "rating", "description", "image_url"];
     const sets = [];
     const values = [];
     let i = 1;
@@ -77,10 +83,32 @@ module.exports = {
     return rowCount > 0;
   },
 
+  async decrementStock(id, qty) {
+    await pool.query(
+      "UPDATE products SET stock = GREATEST(stock - $1, 0) WHERE id = $2",
+      [qty, id]
+    );
+  },
+
   // ---- Orders ----
   async getOrders() {
     const { rows } = await pool.query(
-      "SELECT * FROM orders ORDER BY date DESC"
+      `SELECT o.*, u.name AS delivery_name, u.phone AS delivery_phone
+       FROM orders o
+       LEFT JOIN users u ON u.id = o.delivery_person_id
+       ORDER BY o.date DESC`
+    );
+    return rows;
+  },
+
+  async getOrdersByEmail(email) {
+    const { rows } = await pool.query(
+      `SELECT o.*, u.name AS delivery_name, u.phone AS delivery_phone
+       FROM orders o
+       LEFT JOIN users u ON u.id = o.delivery_person_id
+       WHERE o.customer->>'email' = $1
+       ORDER BY o.date DESC`,
+      [email]
     );
     return rows;
   },
@@ -296,5 +324,274 @@ module.exports = {
     } catch {
       return [];
     }
+  },
+
+  // ---- Users (suppliers & delivery persons) ----
+
+  async getUserByEmail(email) {
+    const { rows } = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+    return rows[0] || null;
+  },
+
+  async checkPassword(plainText, hash) {
+    return bcrypt.compare(plainText, hash);
+  },
+
+  async getUserById(id) {
+    const { rows } = await pool.query("SELECT * FROM users WHERE id = $1", [id]);
+    return rows[0] || null;
+  },
+
+  async updateUserProfile(id, { name, phone, address }) {
+    const { rows } = await pool.query(
+      `UPDATE users SET name = COALESCE($1, name), phone = COALESCE($2, phone),
+       address = COALESCE($3, address) WHERE id = $4 RETURNING *`,
+      [name || null, phone || null, address || null, id]
+    );
+    return rows[0] || null;
+  },
+
+  async updateUserPassword(id, newPassword) {
+    const hashed = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await pool.query("UPDATE users SET password = $1 WHERE id = $2", [hashed, id]);
+  },
+
+  async createUser({ id, name, email, password, role, phone, address }) {
+    const hashed = await bcrypt.hash(password, SALT_ROUNDS);
+    const { rows } = await pool.query(
+      `INSERT INTO users (id, name, email, password, role, phone, address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [id, name, email, hashed, role, phone || null, address || null]
+    );
+    return rows[0];
+  },
+
+  async getUsers(role) {
+    const { rows } = await pool.query(
+      "SELECT id, name, email, role, status, created_at FROM users WHERE role = $1 ORDER BY created_at DESC",
+      [role]
+    );
+    return rows;
+  },
+
+  // ---- Supplier applications ----
+
+  async createApplication({ id, name, email, business_name, reason }) {
+    const { rows } = await pool.query(
+      `INSERT INTO supplier_applications (id, name, email, business_name, reason)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [id, name, email, business_name, reason || null]
+    );
+    return rows[0];
+  },
+
+  async getSupplierApplications(status) {
+    const { rows } = status
+      ? await pool.query(
+          "SELECT * FROM supplier_applications WHERE status = $1 ORDER BY created_at DESC",
+          [status]
+        )
+      : await pool.query(
+          "SELECT * FROM supplier_applications ORDER BY created_at DESC"
+        );
+    return rows;
+  },
+
+  async updateApplicationStatus(id, status) {
+    const { rows } = await pool.query(
+      "UPDATE supplier_applications SET status = $1 WHERE id = $2 RETURNING *",
+      [status, id]
+    );
+    return rows[0] || null;
+  },
+
+  // ---- Supplier product methods ----
+
+  async getProductsBySupplier(supplierId) {
+    const { rows } = await pool.query(
+      "SELECT * FROM products WHERE supplier_id = $1 ORDER BY created_at DESC",
+      [supplierId]
+    );
+    return scrub(rows);
+  },
+
+  async addProductForSupplier(product, supplierId) {
+    const id = makeId("p");
+    const { rows } = await pool.query(
+      `INSERT INTO products (id, name, price, category, stock, rating, description, image_url, supplier_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [
+        id,
+        product.name,
+        product.price,
+        product.category,
+        product.stock ?? 0,
+        product.rating ?? 0,
+        product.description ?? "",
+        product.image_url ?? null,
+        supplierId,
+      ]
+    );
+    return scrub(rows)[0];
+  },
+
+  async updateProductForSupplier(id, patch, supplierId) {
+    const fields = ["name", "price", "category", "stock", "rating", "description", "image_url"];
+    const sets = [];
+    const values = [];
+    let i = 1;
+    for (const f of fields) {
+      if (patch[f] !== undefined) {
+        sets.push(`${f} = $${i++}`);
+        values.push(patch[f]);
+      }
+    }
+    if (sets.length === 0) return this.getProduct(id);
+    values.push(id, supplierId);
+    const { rows } = await pool.query(
+      `UPDATE products SET ${sets.join(", ")} WHERE id = $${i} AND supplier_id = $${i + 1} RETURNING *`,
+      values
+    );
+    return rows[0] || null;
+  },
+
+  async deleteProductForSupplier(id, supplierId) {
+    const { rowCount } = await pool.query(
+      "DELETE FROM products WHERE id = $1 AND supplier_id = $2",
+      [id, supplierId]
+    );
+    return rowCount > 0;
+  },
+
+  async getOrdersByProductIds(productIds) {
+    if (!productIds.length) return [];
+    const { rows } = await pool.query(
+      `SELECT DISTINCT o.* FROM orders o, jsonb_array_elements(o.items) elem
+       WHERE elem->>'id' = ANY($1::text[])
+       ORDER BY o.date DESC`,
+      [productIds]
+    );
+    return rows;
+  },
+
+  // ---- Delivery methods ----
+
+  async getOrdersByDeliveryPerson(deliveryPersonId, delivered = false) {
+    const { rows } = delivered
+      ? await pool.query(
+          `SELECT * FROM orders WHERE delivery_person_id = $1 AND delivery_status = 'Delivered'
+           ORDER BY date DESC`,
+          [deliveryPersonId]
+        )
+      : await pool.query(
+          `SELECT * FROM orders WHERE delivery_person_id = $1 AND delivery_status != 'Delivered'
+           ORDER BY date DESC`,
+          [deliveryPersonId]
+        );
+    return rows;
+  },
+
+  async updateDeliveryStatus(orderId, deliveryStatus) {
+    const extraSets = deliveryStatus === "Delivered" ? ", status = 'Delivered'" : "";
+    const { rows } = await pool.query(
+      `UPDATE orders SET delivery_status = $1${extraSets} WHERE id = $2 RETURNING *`,
+      [deliveryStatus, orderId]
+    );
+    return rows[0] || null;
+  },
+
+  async assignDeliveryPerson(orderId, deliveryPersonId) {
+    const { rows } = await pool.query(
+      `UPDATE orders SET delivery_person_id = $1, delivery_status = 'Assigned',
+       status = 'Processing' WHERE id = $2 RETURNING *`,
+      [deliveryPersonId, orderId]
+    );
+    return rows[0] || null;
+  },
+
+  async cancelOrder(orderId, userEmail) {
+    const { rows } = await pool.query(
+      `UPDATE orders SET status = 'Cancelled'
+       WHERE id = $1
+         AND delivery_status IN ('Pending', 'Assigned')
+         AND customer->>'email' = $2
+       RETURNING *`,
+      [orderId, userEmail]
+    );
+    if (!rows.length) throw new Error("Cannot cancel: order not found, already picked up, or not yours.");
+    return rows[0];
+  },
+
+  /* ── Reviews ── */
+
+  async hasOrdered(email, productId) {
+    const { rows } = await pool.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM orders o, jsonb_array_elements(o.items) elem
+         WHERE o.customer->>'email' = $1
+           AND elem->>'id' = $2
+       ) AS ordered`,
+      [email, productId]
+    );
+    return rows[0]?.ordered === true;
+  },
+
+  async getReviews(productId) {
+    const { rows } = await pool.query(
+      `SELECT r.id, r.product_id, r.user_id, r.rating, r.body, r.created_at, r.updated_at,
+              u.name AS reviewer_name
+       FROM reviews r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.product_id = $1
+       ORDER BY r.created_at DESC`,
+      [productId]
+    );
+    return rows;
+  },
+
+  async getMyReview(productId, userId) {
+    const { rows } = await pool.query(
+      `SELECT * FROM reviews WHERE product_id = $1 AND user_id = $2`,
+      [productId, userId]
+    );
+    return rows[0] || null;
+  },
+
+  async addReview(productId, userId, { rating, body }) {
+    const { rows } = await pool.query(
+      `INSERT INTO reviews (product_id, user_id, rating, body)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [productId, userId, rating, body || null]
+    );
+    await this._recomputeRating(productId);
+    return rows[0];
+  },
+
+  async updateReview(productId, userId, { rating, body }) {
+    const { rows } = await pool.query(
+      `UPDATE reviews SET rating = $1, body = $2, updated_at = NOW()
+       WHERE product_id = $3 AND user_id = $4 RETURNING *`,
+      [rating, body || null, productId, userId]
+    );
+    await this._recomputeRating(productId);
+    return rows[0] || null;
+  },
+
+  async deleteReview(productId, userId) {
+    await pool.query(
+      `DELETE FROM reviews WHERE product_id = $1 AND user_id = $2`,
+      [productId, userId]
+    );
+    await this._recomputeRating(productId);
+  },
+
+  async _recomputeRating(productId) {
+    await pool.query(
+      `UPDATE products SET
+         rating       = COALESCE((SELECT ROUND(AVG(rating)::numeric, 1) FROM reviews WHERE product_id = $1), 0),
+         review_count = (SELECT COUNT(*) FROM reviews WHERE product_id = $1)
+       WHERE id = $1`,
+      [productId]
+    );
   },
 };

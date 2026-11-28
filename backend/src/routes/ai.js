@@ -15,6 +15,7 @@ const ai = require("../ai");
 const support = require("../ai/support");
 const config = require("../../config");
 const { buildSearchQuery, buildVibeQuery } = require("../ai/intent");
+const { getUser } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -108,8 +109,17 @@ async function doBudget(intent) {
 }
 
 // Customer-care resolution: tracks orders and runs refunds/returns.
-async function doSupport(message, cls) {
-  const orderId = (cls.orderId || "").toString().trim() || null;
+// ctx = { user, userOrders } when buyer is logged in; empty for guests.
+async function doSupport(message, cls, ctx = {}) {
+  const { user, userOrders } = ctx;
+  const firstName = user?.name?.split(" ")[0] || null;
+
+  // If logged in and no orderId in message, auto-use most recent order
+  let orderId = (cls.orderId || "").toString().trim() || null;
+  if (!orderId && userOrders?.length) {
+    orderId = userOrders[0].id;
+  }
+
   const order = orderId ? await db.getOrder(orderId) : null;
   let reply;
   let action = null;
@@ -133,9 +143,15 @@ async function doSupport(message, cls) {
       refund_amount: refundAmount ?? null,
     });
 
+  const greeting = firstName ? `${firstName}, ` : "";
+
   if (["refund", "cancel", "damaged"].includes(topic)) {
     if (!order) {
-      reply = 'I can help with that refund. What is your order ID? (It looks like "oab12cd" and is on your Orders page.)';
+      if (user && userOrders?.length === 0) {
+        reply = `${greeting}you don't have any orders yet, so there's nothing to refund. Let me know if you need help shopping!`;
+      } else {
+        reply = `${greeting}I can help with that. What is your order ID? (It looks like "oab12cd" and is on your Orders page.)`;
+      }
     } else if (!REFUNDABLE.has(order.status) && order.status !== "Delivered") {
       reply = `Order ${order.id} is already "${order.status}", so no new refund is needed. Anything else?`;
       ticket = await openTicket(cls.topic, `No action — status ${order.status}`, "Closed");
@@ -145,24 +161,32 @@ async function doSupport(message, cls) {
       ticket = await openTicket(cls.topic, `Refund of ${inr(order.total)} to original payment method`, "Resolved", order.total);
       action = { type: "refund", orderId: order.id, amount: order.total, newStatus: updated.status };
       reply =
-        `Done — I've initiated a full refund of ${inr(order.total)} for order ${order.id}. ` +
+        `${greeting}done — I've initiated a full refund of ${inr(order.total)} for order ${order.id}. ` +
         `It returns to your original payment method in 5–7 business days, and the order is now ` +
         `"Refund Initiated". Ticket #${ticket.id} is logged. Anything else?`;
     }
   } else if (topic === "return") {
     if (!order) {
-      reply = "Sure, I can set up a return. What's your order ID?";
+      if (user && userOrders?.length === 0) {
+        reply = `${greeting}you don't have any orders yet. Let me know if I can help you find something!`;
+      } else {
+        reply = `Sure${firstName ? `, ${firstName}` : ""}, I can set up a return. What's your order ID?`;
+      }
     } else {
       ticket = await openTicket("return", "Return pickup scheduled (2–3 days)", "In Progress");
       action = { type: "return", orderId: order.id };
       reply =
-        `I've scheduled a free return pickup for order ${order.id} in 2–3 business days. ` +
+        `${greeting}I've scheduled a free return pickup for order ${order.id} in 2–3 business days. ` +
         `Once we receive the item your refund of ${inr(order.total)} is processed automatically. ` +
         `Ticket #${ticket.id} is logged.`;
     }
   } else if (topic === "track") {
     if (!order) {
-      reply = "I can track that for you — what's your order ID?";
+      if (user && userOrders?.length === 0) {
+        reply = `${greeting}you don't have any orders to track yet. Ready to start shopping?`;
+      } else {
+        reply = `${greeting}I can track that for you — what's your order ID?`;
+      }
     } else {
       sql = `SELECT id, status, date, total FROM orders WHERE id = '${order.id}';`;
       const when = new Date(order.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -175,7 +199,7 @@ async function doSupport(message, cls) {
           Cancelled: "was cancelled",
           "Refund Initiated": "has a refund in progress",
         }[order.status] || `is "${order.status}"`;
-      reply = `Order ${order.id} (placed ${when}, ${inr(order.total)}) ${stageMsg}.`;
+      reply = `${greeting}order ${order.id} (placed ${when}, ${inr(order.total)}) ${stageMsg}.`;
     }
   } else {
     const phrased = await ai.phrase(
@@ -199,6 +223,13 @@ router.post("/chat", async (req, res, next) => {
     const message = (req.body?.message || req.body?.nl || "").toString();
     if (!message.trim()) return res.status(400).json({ error: "message is required" });
 
+    // Optionally identify the buyer from their token (no error if absent/invalid)
+    const authHeader = req.headers.authorization || "";
+    const rawToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    const user = rawToken ? getUser(rawToken) : null;
+    const userOrders = user?.email ? await db.getOrdersByEmail(user.email) : null;
+    const chatCtx = { user, userOrders };
+
     const route = await ai.interpretChat(message);
 
     if (route.kind === "chat") {
@@ -206,7 +237,7 @@ router.post("/chat", async (req, res, next) => {
     }
 
     if (route.kind === "support") {
-      const r = await doSupport(message, route.support);
+      const r = await doSupport(message, route.support, chatCtx);
       await db.logAiQuery({
         feature: "support",
         nl_text: message,

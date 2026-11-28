@@ -8,6 +8,8 @@
  */
 require("dotenv").config();
 const pool = require("../src/pool");
+const bcrypt = require("bcrypt");
+const SALT_ROUNDS = 10;
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS products (
@@ -68,6 +70,63 @@ const SCHEMA = `
     status        TEXT NOT NULL DEFAULT 'Open',
     refund_amount INTEGER
   );
+
+  -- ---- Supplier & Delivery layer ----
+
+  -- Registered supplier and delivery accounts.
+  CREATE TABLE IF NOT EXISTS users (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    email      TEXT UNIQUE NOT NULL,
+    password   TEXT NOT NULL,
+    role       TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  -- Supplier application queue; approved ones become users rows.
+  CREATE TABLE IF NOT EXISTS supplier_applications (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    email         TEXT NOT NULL,
+    business_name TEXT NOT NULL,
+    reason        TEXT,
+    status        TEXT NOT NULL DEFAULT 'pending',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+
+  -- Product image URL
+  ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+  -- Link each product to its supplying user.
+  ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS supplier_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+
+  -- Link each order to its assigned delivery person + track progress.
+  ALTER TABLE orders
+    ADD COLUMN IF NOT EXISTS delivery_person_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS delivery_status TEXT NOT NULL DEFAULT 'Pending';
+
+  -- Extended buyer profile fields.
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT;
+
+  -- Review count column on products for fast listing (no JOIN needed).
+  ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS review_count INTEGER NOT NULL DEFAULT 0;
+
+  -- One review per buyer per product.
+  CREATE TABLE IF NOT EXISTS reviews (
+    id          BIGSERIAL PRIMARY KEY,
+    product_id  TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    user_id     TEXT NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
+    rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    body        TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (product_id, user_id)
+  );
 `;
 
 const PRODUCTS = [
@@ -98,6 +157,122 @@ function makeId(prefix) {
   return prefix + Math.random().toString(36).slice(2, 8);
 }
 
+// 3 imgix crop params supported by Unsplash CDN — produce visually different tiles from the same photo
+const CROP_PARAMS = [
+  'w=400&h=400&fit=crop&crop=entropy&auto=format',
+  'w=400&h=400&fit=crop&crop=center&auto=format',
+  'w=400&h=400&fit=crop&crop=edges&auto=format',
+];
+
+// FNV-1a hash → deterministic non-negative int (used to pick photo + crop per product)
+function nameHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+// Ordered rules: first match wins. match(name, category) → bool.
+// ids: Unsplash photo IDs; pickImage picks one per product via its DB id hash.
+const IMAGE_RULES = [
+  // ---- Electronics ----
+  { match: (n) => /headphone|over.ear/i.test(n),              ids: ['1505740420928-5e560c06d30e', '1484704849700-f032a568e944'] },
+  { match: (n) => /earbud|true wireless|in.ear/i.test(n),    ids: ['1590658411978-0b4699c1f73e'] },
+  { match: (n) => /watch|smartwatch/i.test(n),               ids: ['1523275335684-37898b6baf30', '1434682881908-b43d0467b798'] },
+  { match: (n) => /camera|mirrorless|dslr/i.test(n),         ids: ['1516035069371-29a1b244cc32'] },
+  { match: (n) => /speaker|soundbar/i.test(n),               ids: ['1608043152269-423dbba4e7e1'] },
+  { match: (n) => /keyboard/i.test(n),                       ids: ['1587829741301-dc798b83add3'] },
+  { match: (n) => /streaming|tv stick|fire stick/i.test(n),  ids: ['1593359677879-a4bb92f829d1'] },
+  { match: (n) => /laptop|notebook/i.test(n),                ids: ['1496181133206-80ce9b88a853'] },
+  { match: (n) => /phone|smartphone|mobile/i.test(n),        ids: ['1511707171634-5f897ff02aa9'] },
+  { match: (n) => /tablet|ipad/i.test(n),                    ids: ['1544244015-0df4b3ef8b65'] },
+  // ---- Fashion ----
+  { match: (n) => /boot/i.test(n),                           ids: ['1543163521-1bf539c55dd2'] },
+  { match: (n) => /shoe|sneaker|trainer|running/i.test(n),   ids: ['1542291026-7eec264c27ff', '1595950653106-bda19f0cb035'] },
+  { match: (n) => /backpack|bag|handbag|tote|purse|wallet/i.test(n), ids: ['1553062407-98eeb64c6a62'] },
+  { match: (n) => /sunglass|aviator|polarised|eyewear/i.test(n), ids: ['1572635196237-14b3f281503f'] },
+  { match: (n) => /sweater|wool|knit|merino|pullover/i.test(n), ids: ['1434389677669-e08b4cac3105'] },
+  { match: (n) => /jacket|coat|parka|hoodie|windbreaker/i.test(n), ids: ['1591047139829-d91aecb6caea'] },
+  { match: (n) => /dress|shirt|top|kurta|saree|lehenga|blouse/i.test(n), ids: ['1515372604703-d6fe476ec20f'] },
+  { match: (n) => /jeans|pant|trouser|shorts|legging/i.test(n), ids: ['1542060748-f17dd9ccbe4a'] },
+  // ---- Beauty ----
+  { match: (n) => /perfume|eau de parfum|fragrance|cologne/i.test(n), ids: ['1541343672885-9be56236302a', '1544697524-66f4f96be6d1'] },
+  { match: (n) => /serum|vitamin c|retinol|face oil/i.test(n), ids: ['1611930022428-a8b8d31c7f97'] },
+  { match: (n) => /moisturis|face cream|day cream|night cream/i.test(n), ids: ['1556228578-8c89e6adf883'] },
+  { match: (n) => /face wash|cleanser|gentle wash/i.test(n), ids: ['1526045431048-f857369baa9c'] },
+  { match: (n) => /face mask|clay mask|sheet mask/i.test(n), ids: ['1596655804-adf5de6b3002'] },
+  { match: (n) => /shampoo|conditioner|hair oil|argan|hair mask/i.test(n), ids: ['1522337360429-a1d7c6e4c2a4'] },
+  { match: (n) => /lipstick|lip balm|lip gloss/i.test(n),    ids: ['1522335789203-aabd1fc54bc9'] },
+  { match: (n) => /sunscreen|spf|sun protection/i.test(n),   ids: ['1596462502278-27bfdc6b3773'] },
+  { match: (n) => /beard|grooming|razor|shaving/i.test(n),   ids: ['1621605815171-d04e5b9e3c64'] },
+  // ---- Home ----
+  { match: (n, c) => /coffee|pour.over|espresso|moka|french press/i.test(n) && c === "Home", ids: ['1495474472287-4d71bcdd2085', '1509042239860-f550ce710b93', '1461023058943-07fcbe16d735'] },
+  { match: (n) => /lamp|desk light|table light/i.test(n),    ids: ['1507003211169-0a1dd7228f2d'] },
+  { match: (n) => /plant|succulent|cactus|bonsai/i.test(n),  ids: ['1416879595882-3373a0480b5b'] },
+  { match: (n) => /duvet|bedding|pillow|linen|blanket|quilt|bed sheet/i.test(n), ids: ['1611269154421-4e27233ac5c7'] },
+  { match: (n) => /skillet|pan|cookware|pot|wok|cast iron/i.test(n), ids: ['1584568694244-14fbdf83bd30'] },
+  { match: (n) => /candle|wax melt|aroma/i.test(n),          ids: ['1555164783-88b4f7773f21'] },
+  { match: (n) => /knife|cutting board|chopper/i.test(n),    ids: ['1452251889946-15b4f4b6c5cf'] },
+  { match: (n) => /towel|bath robe/i.test(n),                ids: ['1540518614-9a76fd1bb7c0'] },
+  // ---- Sports ----
+  { match: (n) => /yoga|meditation mat/i.test(n),            ids: ['1544367654-eda07a2ffa1e'] },
+  { match: (n) => /gym|fitness|dumbbell|weight|kettlebell|resistance/i.test(n), ids: ['1526506118085-60ce8714f8c4'] },
+  { match: (n) => /cycl|bicycle|bike|helmet/i.test(n),       ids: ['1546961342-ea5f42bdf638'] },
+  { match: (n) => /swim|pool|aqua/i.test(n),                 ids: ['1530549387789-4c059992fcd4'] },
+  { match: (n) => /cricket|bat.*ball|ball.*bat/i.test(n),    ids: ['1540747913346-19e346e17df7'] },
+  { match: (n) => /football|soccer|futsal/i.test(n),         ids: ['1431324155629-787b96238d84'] },
+  { match: (n) => /tennis|badminton|racket|squash/i.test(n), ids: ['1551698618-1dfef2c31634'] },
+  // ---- Grocery ----
+  { match: (n) => /tea|chai|herbal/i.test(n),                ids: ['1544787219-7f47ccb76574'] },
+  { match: (n) => /coffee/i.test(n),                         ids: ['1495474472287-4d71bcdd2085', '1509042239860-f550ce710b93', '1461023058943-07fcbe16d735'] },
+  { match: (n) => /spice|masala|turmeric|pepper|cumin|coriander/i.test(n), ids: ['1596040033229-a537d8db3568'] },
+  { match: (n) => /rice|dal|grain|lentil|wheat|flour|oats|quinoa/i.test(n), ids: ['1586201375761-83865001e31c'] },
+  { match: (n) => /almond|cashew|walnut|peanut|dry fruit|pistachio|raisin/i.test(n), ids: ['1536304993831-5c7daebb19cb'] },
+  { match: (n) => /snack|chips|biscuit|cookie|cracker|chocolate|granola|protein bar/i.test(n), ids: ['1553787434-aec793a4d1b2'] },
+  { match: (n) => /honey|jam|pickle|sauce|spread/i.test(n),  ids: ['1587049352851-8d4be89bc536'] },
+  { match: (n) => /oil|ghee|butter|coconut|olive/i.test(n),  ids: ['1474979172253-25c2ef80cf20'] },
+  // ---- Toys ----
+  { match: (n) => /lego|brick|building block|construction set/i.test(n), ids: ['1587654780291-39c9404d58f6'] },
+  { match: (n) => /puzzle|jigsaw|board game|chess|monopoly/i.test(n), ids: ['1611996015347-4f4a9e6e0ac1'] },
+  { match: (n) => /remote control|rc car|drone|radio control/i.test(n), ids: ['1546960360-fdea82de5f49'] },
+  { match: (n) => /doll|stuffed|plush|teddy|action figure/i.test(n), ids: ['1573155993873-bbe15a2afcb4'] },
+  // ---- Books ----
+  { match: (n) => /programming|clean code|software|pragmatic|architect/i.test(n), ids: ['1532012197267-da84d127e765'] },
+  { match: (n) => /cosmos|space|astronomy|atlas of the cosmos/i.test(n), ids: ['1446776811953-b23d57bd21aa'] },
+  { match: (n) => /habit|mindful|morning|journal|gratitude|self.help|deep work|ikigai|atomic/i.test(n), ids: ['1517842645767-c639042777db'] },
+  { match: (n) => /database|foundation|sql|algorithm|data.intensive/i.test(n), ids: ['1551033406-611cf9a28f67'] },
+  { match: (n) => /novel|fiction|library|midnight library|sapiens|alchemist|dune|educated|silent patient|psychology|money/i.test(n), ids: ['1512820790803-83ca734da794', '1507842217343-583bb7270b66'] },
+];
+
+// Arrays of verified photo IDs per category — used when no keyword rule matches
+const CATEGORY_DEFAULTS = {
+  Electronics: ['1518770660439-4636190af475', '1496181133206-80ce9b88a853', '1587829741301-dc798b83add3', '1593359677879-a4bb92f829d1'],
+  Fashion:     ['1467043153537-a4fba2cd39ef', '1515372604703-d6fe476ec20f', '1542060748-f17dd9ccbe4a'],
+  Beauty:      ['1596462502278-27bfdc6b3773', '1522335789203-aabd1fc54bc9', '1611930022428-a8b8d31c7f97'],
+  Home:        ['1484101584729-33dfe4c24d3b', '1555164783-88b4f7773f21', '1507003211169-0a1dd7228f2d'],
+  Sports:      ['1517637382994-af5d1e96cc93', '1526506118085-60ce8714f8c4', '1544367654-eda07a2ffa1e'],
+  Grocery:     ['1542838132-92c53300491e', '1596040033229-a537d8db3568', '1536304993831-5c7daebb19cb', '1587049352851-8d4be89bc536'],
+  Toys:        ['1558618666-fcd25c85cd64', '1587654780291-39c9404d58f6', '1611996015347-4f4a9e6e0ac1'],
+  Books:       ['1456513080510-7bf3a84b82f8', '1532012197267-da84d127e765', '1517842645767-c639042777db', '1512820790803-83ca734da794'],
+};
+
+function pickImage(name, category, productId) {
+  const h = nameHash(productId || name);
+  for (const rule of IMAGE_RULES) {
+    if (rule.match(name, category)) {
+      const id = rule.ids[h % rule.ids.length];
+      const crop = CROP_PARAMS[(h >> 2) % CROP_PARAMS.length];
+      return `https://images.unsplash.com/photo-${id}?${crop}`;
+    }
+  }
+  const catIds = CATEGORY_DEFAULTS[category] || ['1518770660439-4636190af475'];
+  const id = catIds[h % catIds.length];
+  const crop = CROP_PARAMS[(h >> 2) % CROP_PARAMS.length];
+  return `https://images.unsplash.com/photo-${id}?${crop}`;
+}
+
 async function main() {
   console.log("Creating schema…");
   await pool.query(SCHEMA);
@@ -117,11 +292,76 @@ async function main() {
     console.log("Seed complete.");
   }
 
-  await pool.end();
+  // Update products with NULL, non-Unsplash, or old Unsplash (pre-crop-param) image URLs
+  const { rows: toUpdate } = await pool.query(
+    `SELECT id, name, category FROM products
+     WHERE image_url IS NULL
+        OR image_url LIKE '%picsum%'
+        OR (image_url LIKE 'https://images.unsplash.com%' AND image_url NOT LIKE '%&crop=%')`
+  );
+  if (toUpdate.length > 0) {
+    console.log(`Updating images for ${toUpdate.length} product(s)…`);
+    for (const { id, name, category } of toUpdate) {
+      await pool.query("UPDATE products SET image_url = $1 WHERE id = $2", [pickImage(name, category, id), id]);
+    }
+    console.log("Images updated.");
+  }
+
   console.log("Done.");
 }
 
-main().catch((err) => {
+// ---- Test accounts -------------------------------------------------------
+// Buyers    → sign in at /login
+// Suppliers → sign in at /supplier
+// Delivery  → sign in at /delivery
+// --------------------------------------------------------------------------
+const TEST_USERS = [
+  { name: "Priya Sharma",      email: "priya@buyer.com",      password: "buyer123",    role: "buyer",
+    phone: "9876543210", address: JSON.stringify({ doorNo: "14B", street: "Gandhi Road", area: "T. Nagar", district: "Chennai", state: "Tamil Nadu", pincode: "600017" }) },
+  { name: "Ravi Kumar",        email: "ravi@buyer.com",       password: "buyer123",    role: "buyer",
+    phone: "9123456780", address: JSON.stringify({ doorNo: "22", street: "Anna Salai", area: "Teynampet", district: "Chennai", state: "Tamil Nadu", pincode: "600018" }) },
+  // easy demo accounts
+  { name: "Demo Buyer",        email: "buyer@gmail.com",      password: "1234",        role: "buyer" },
+  { name: "TechVision Store",  email: "tech@supplier.com",    password: "supplier123", role: "supplier", phone: "9000011111" },
+  { name: "FashionHub India",  email: "fashion@supplier.com", paossword: "supplier123", role: "supplier", phone: "9000022222" },
+  { name: "Demo Supplier",     email: "supplier@gmail.com",   password: "1234",        role: "supplier", phone: "9000033333" },
+  { name: "Karthik R",        email: "karthik@delivery.com", password: "delivery123", role: "delivery", phone: "9111100001" },
+  { name: "Meena S",          email: "meena@delivery.com",   password: "delivery123", role: "delivery", phone: "9111100002" },
+  { name: "Demo Delivery",     email: "delivery@gmail.com",   password: "1234",        role: "delivery", phone: "9111100003" },
+];
+
+async function seedUsers() {
+  // Re-hash any existing plain-text passwords (bcrypt hashes start with $2b$)
+  const { rows: plain } = await pool.query(
+    "SELECT id, password FROM users WHERE password NOT LIKE '$2b$%'"
+  );
+  if (plain.length > 0) {
+    console.log(`Re-hashing ${plain.length} plain-text password(s)…`);
+    for (const row of plain) {
+      const hashed = await bcrypt.hash(row.password, SALT_ROUNDS);
+      await pool.query("UPDATE users SET password = $1 WHERE id = $2", [hashed, row.id]);
+    }
+  }
+
+  // Seed test accounts (skips emails already present)
+  let seeded = 0;
+  for (const u of TEST_USERS) {
+    const { rows } = await pool.query("SELECT id FROM users WHERE email = $1", [u.email]);
+    if (rows.length > 0) continue;
+    const hashed = await bcrypt.hash(u.password, SALT_ROUNDS);
+    await pool.query(
+      `INSERT INTO users (id, name, email, password, role, phone, address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [makeId("u"), u.name, u.email, hashed, u.role, u.phone || null, u.address || null]
+    );
+    seeded++;
+  }
+  if (seeded > 0) console.log(`Seeded ${seeded} test user(s).`);
+  else console.log("Test users already present — skipping.");
+  await pool.end();
+}
+
+main().then(seedUsers).catch((err) => {
   console.error("DB init failed:", err.message);
   process.exit(1);
 });
