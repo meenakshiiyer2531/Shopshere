@@ -88,6 +88,11 @@ export default function Login({ notify }) {
     setBusy(true);
     try {
       if (tab === "login") {
+        // The demo account is a shortcut to the project showcase page, not a shopper login.
+        if (form.email.trim().toLowerCase() === "demo" && form.password === "demo") {
+          window.location.href = "/demo.html";
+          return;
+        }
         // One sign-in for every role. Try the account directory first; if the
         // credentials aren't a buyer/supplier/delivery, fall back to admin.
         let data;
