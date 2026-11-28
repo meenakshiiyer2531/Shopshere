@@ -103,9 +103,18 @@ module.exports = {
 
   async getOrdersByEmail(email) {
     const { rows } = await pool.query(
-      `SELECT o.*, u.name AS delivery_name, u.phone AS delivery_phone
+      `SELECT o.*,
+              u.name AS delivery_name, u.phone AS delivery_phone,
+              CASE WHEN p.id IS NOT NULL THEN
+                jsonb_build_object(
+                  'paymentId', p.razorpay_payment_id,
+                  'amount',    p.amount,
+                  'status',    p.status
+                )
+              ELSE NULL END AS payment
        FROM orders o
-       LEFT JOIN users u ON u.id = o.delivery_person_id
+       LEFT JOIN users    u ON u.id      = o.delivery_person_id
+       LEFT JOIN payments p ON p.order_id = o.id
        WHERE o.customer->>'email' = $1
        ORDER BY o.date DESC`,
       [email]
@@ -672,6 +681,21 @@ module.exports = {
       [orderId]
     );
     return rows[0] || null;
+  },
+
+  async getPaymentByOrderId(orderId) {
+    const { rows } = await pool.query(
+      `SELECT * FROM payments WHERE order_id = $1 LIMIT 1`,
+      [orderId]
+    );
+    return rows[0] || null;
+  },
+
+  async updatePaymentStatus(orderId, status) {
+    await pool.query(
+      `UPDATE payments SET status = $2 WHERE order_id = $1`,
+      [orderId, status]
+    );
   },
 
   // Atomic: mark application approved + insert supplier user.

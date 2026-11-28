@@ -33,10 +33,6 @@ router.post("/:productId", async (req, res) => {
     return res.status(400).json({ error: "Rating must be 1–5." });
 
   try {
-    const ordered = await db.hasOrdered(user.email, req.params.productId);
-    if (!ordered)
-      return res.status(403).json({ error: "You need to purchase this product before reviewing it." });
-
     const review = await db.addReview(req.params.productId, user.id, { rating, body });
     res.status(201).json(review);
   } catch (err) {

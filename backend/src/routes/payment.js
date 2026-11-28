@@ -7,21 +7,15 @@
  *   3. POST /api/payment/verify — verify the payment signature (HMAC-SHA256).
  *      On success the order is persisted to the database and returned.
  */
-const express = require("express");
-const crypto = require("crypto");
-const Razorpay = require("razorpay");
-const config = require("../../config");
-const db = require("../db");
+const express  = require("express");
+const crypto   = require("crypto");
+const razorpay = require("../razorpay");
+const config   = require("../../config");
+const db       = require("../db");
 
 const router = express.Router();
 
-const configured = Boolean(config.razorpay.keyId && config.razorpay.keySecret);
-const razorpay = configured
-  ? new Razorpay({
-      key_id: config.razorpay.keyId,
-      key_secret: config.razorpay.keySecret,
-    })
-  : null;
+const configured = razorpay !== null;
 
 // Expose the public key id so the frontend can open Checkout.
 router.get("/config", (_req, res) => {

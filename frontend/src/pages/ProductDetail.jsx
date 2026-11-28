@@ -84,7 +84,7 @@ function ReviewSection({ productId, notify }) {
     if (!rating) { setError("Please select a star rating."); return; }
     setError(""); setBusy(true);
     try {
-      if (editing || myReview) {
+      if (myReview) {
         await api.reviews.put(productId, { rating, body });
         notify("Review updated!");
       } else {
@@ -154,7 +154,11 @@ function ReviewSection({ productId, notify }) {
       {myReview && !editing && (
         <div className="review-card review-card-mine">
           <div className="review-card-head">
-            <div className="review-avatar">YO</div>
+            <div className="review-avatar review-avatar-you">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+              </svg>
+            </div>
             <div className="review-name-col">
               <div className="review-name-row">
                 <span className="review-name">You</span>

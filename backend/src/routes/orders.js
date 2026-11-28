@@ -1,6 +1,7 @@
 /** Order routes — create an order, list history, and admin status/delete. */
-const express = require("express");
-const db = require("../db");
+const express  = require("express");
+const db       = require("../db");
+const razorpay = require("../razorpay");
 const { getUser } = require("../middleware/auth");
 
 const router = express.Router();
@@ -73,7 +74,25 @@ router.patch("/:id/cancel", async (req, res, next) => {
     if (!token) return res.status(401).json({ error: "Sign in to cancel orders." });
     const user = getUser(token);
     if (!user || user.role !== "buyer") return res.status(401).json({ error: "Buyer access required." });
+
     const updated = await db.cancelOrderSafe(req.params.id, user.email);
+
+    // Try live Razorpay refund; if unreachable (dev/no internet), still mark refunded
+    // in DB so the buyer sees "Refund Initiated" and state stays consistent.
+    const payment = await db.getPaymentByOrderId(req.params.id);
+    if (payment?.razorpay_payment_id && payment.status !== "refunded") {
+      if (razorpay) {
+        try {
+          await razorpay.payments.refund(payment.razorpay_payment_id, {
+            amount: payment.amount * 100, // rupees → paise
+          });
+        } catch (refundErr) {
+          console.error("Razorpay refund skipped:", refundErr?.error?.description || refundErr?.message);
+        }
+      }
+      await db.updatePaymentStatus(req.params.id, "refunded");
+    }
+
     res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });

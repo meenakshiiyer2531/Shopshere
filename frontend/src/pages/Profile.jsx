@@ -402,62 +402,65 @@ export default function Profile({ notify }) {
   return (
     <div className="pf-wrap">
       <div className="pf-card">
-        {/* Avatar + name */}
-        <div className="pf-hero">
-          <div className="pf-avatar">{initials(name)}</div>
-          <div>
-            <div className="pf-hero-name">{name || "—"}</div>
-            <div className="pf-hero-role">{session.label}</div>
-          </div>
+        {/* Cover photo banner */}
+        <div className="pf-cover" data-role={session.role} />
+
+        {/* Identity block floats over cover bottom */}
+        <div className="pf-identity">
+          <div className="pf-avatar" data-role={session.role}>{initials(name)}</div>
+          <div className="pf-hero-name">{name || "—"}</div>
+          <div className="pf-hero-role">{session.label}</div>
         </div>
 
-        {/* Personal details */}
-        <div className="pf-section">
-          <div className="pf-section-title">Personal details</div>
+        <div className="pf-body">
+          {/* Personal details */}
+          <div className="pf-section">
+            <div className="pf-section-title">Personal details</div>
 
-          <EditableField
-            label="Full name"
-            value={name}
-            placeholder="Your full name"
-            onSave={(v) => {
-              if (!v) throw new Error("Name cannot be empty.");
-              return saveField("name", v);
-            }}
-          />
+            <EditableField
+              label="Full name"
+              value={name}
+              placeholder="Your full name"
+              onSave={(v) => {
+                if (!v) throw new Error("Name cannot be empty.");
+                return saveField("name", v);
+              }}
+            />
 
-          <div className="pf-field">
-            <div className="pf-field-label">Email</div>
-            <div className="pf-field-row">
-              <span className="pf-field-value">{email}</span>
-              <span className="pf-field-lock" title="Email cannot be changed">🔒</span>
+            <div className="pf-field">
+              <div className="pf-field-label">Email</div>
+              <div className="pf-field-row">
+                <span className="pf-field-value">{email}</span>
+                <span className="pf-field-lock" title="Email cannot be changed">🔒</span>
+              </div>
             </div>
+
+            <EditableField
+              label="Mobile number"
+              value={phone}
+              placeholder="9876543210"
+              type="tel"
+              onSave={(v) => {
+                const e = rules.phone(v);
+                if (e) throw new Error(e);
+                return saveField("phone", v);
+              }}
+            />
           </div>
 
-          <EditableField
-            label="Mobile number"
-            value={phone}
-            placeholder="9876543210"
-            type="tel"
-            onSave={(v) => {
-              const e = rules.phone(v);
-              if (e) throw new Error(e);
-              return saveField("phone", v);
-            }}
-          />
+          {/* Password */}
+          <ChangePasswordSection changePwd={pApi.changePwd} notify={notify} />
+
+          {/* Addresses — buyer only */}
+          {session.role === "buyer" && (
+            <AddressesSection
+              addresses={addresses}
+              setAddresses={setAddresses}
+              saveAddresses={saveAddresses}
+              notify={notify}
+            />
+          )}
         </div>
-
-        {/* Password */}
-        <ChangePasswordSection changePwd={pApi.changePwd} notify={notify} />
-
-        {/* Addresses — buyer only */}
-        {session.role === "buyer" && (
-          <AddressesSection
-            addresses={addresses}
-            setAddresses={setAddresses}
-            saveAddresses={saveAddresses}
-            notify={notify}
-          />
-        )}
 
         {/* Sign out */}
         <div className="pf-signout-row">
