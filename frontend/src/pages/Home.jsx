@@ -168,12 +168,10 @@ export default function Home({ notify }) {
           </div>
         </div>
 
-        {q && ai && (
+        {q && ai && ai.sql && sessionStorage.getItem("shopsphere_admin") === "1" && (
           <div className="ai-search-note">
             <span className="ai-search-badge">✨ AI search</span>
-            {sessionStorage.getItem("shopsphere_admin") === "1" && (
-              <GlassBox sql={ai.sql} label="See the SQL this search generated" />
-            )}
+            <GlassBox sql={ai.sql} label="See the SQL this search generated" />
           </div>
         )}
 

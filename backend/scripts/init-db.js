@@ -604,14 +604,17 @@ const TEST_USERS = [
     phone: "9876543210", address: JSON.stringify({ doorNo: "14B", street: "Gandhi Road", area: "T. Nagar", district: "Chennai", state: "Tamil Nadu", pincode: "600017" }) },
   { name: "Ravi Kumar",        email: "ravi@buyer.com",       password: "buyer123",    role: "buyer",
     phone: "9123456780", address: JSON.stringify({ doorNo: "22", street: "Anna Salai", area: "Teynampet", district: "Chennai", state: "Tamil Nadu", pincode: "600018" }) },
-  // easy demo accounts
-  { name: "Demo Buyer",        email: "buyer@gmail.com",      password: "1234",        role: "buyer" },
+  // easy demo accounts — full, realistic profiles
+  { name: "Aarav Mehta",       email: "buyer@gmail.com",      password: "1234",        role: "buyer",
+    phone: "9811122233", address: JSON.stringify({ doorNo: "7C", street: "MG Road", area: "Indiranagar", district: "Bengaluru", state: "Karnataka", pincode: "560038" }) },
   { name: "TechVision Store",  email: "tech@supplier.com",    password: "supplier123", role: "supplier", phone: "9000011111" },
   { name: "FashionHub India",  email: "fashion@supplier.com", password: "supplier123", role: "supplier", phone: "9000022222" },
-  { name: "Demo Supplier",     email: "supplier@gmail.com",   password: "1234",        role: "supplier", phone: "9000033333" },
+  { name: "Urban Threads Co.", email: "supplier@gmail.com",   password: "1234",        role: "supplier",
+    phone: "9820044556", address: JSON.stringify({ doorNo: "3rd Flr", street: "Linking Road", area: "Bandra West", district: "Mumbai", state: "Maharashtra", pincode: "400050" }) },
   { name: "Karthik R",        email: "karthik@delivery.com", password: "delivery123", role: "delivery", phone: "9111100001" },
   { name: "Meena S",          email: "meena@delivery.com",   password: "delivery123", role: "delivery", phone: "9111100002" },
-  { name: "Demo Delivery",     email: "delivery@gmail.com",   password: "1234",        role: "delivery", phone: "9111100003" },
+  { name: "Rohit Verma",       email: "delivery@gmail.com",   password: "1234",        role: "delivery",
+    phone: "9830066778", address: JSON.stringify({ doorNo: "41", street: "Park Street", area: "Maidan", district: "Kolkata", state: "West Bengal", pincode: "700016" }) },
 ];
 
 async function seedUsers() {
