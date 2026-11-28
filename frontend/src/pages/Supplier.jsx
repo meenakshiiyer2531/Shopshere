@@ -61,7 +61,7 @@ function SupplierLogin({ onSuccess, notify }) {
 
   return (
     <div className="auth-page">
-      <div className="auth-brand" aria-hidden="true">
+      <div className="auth-brand" data-role="supplier" aria-hidden="true">
         <div className="auth-brand-inner">
           <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
           <p className="auth-brand-tagline">List it.<br />Sell it.<br />Grow it.</p>

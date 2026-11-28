@@ -98,7 +98,7 @@ function DeliveryLogin({ onSuccess, notify }) {
 
   return (
     <div className="auth-page">
-      <div className="auth-brand" aria-hidden="true">
+      <div className="auth-brand" data-role="delivery" aria-hidden="true">
         <div className="auth-brand-inner">
           <div className="auth-brand-logo">ShopSphere<span>.in</span></div>
           <p className="auth-brand-tagline">Move it.<br />Track it.<br />Deliver it.</p>

@@ -80,8 +80,8 @@ function OrderCard({ o, cancel, cancelling }) {
       {!cancelled && <OrderStepper deliveryStatus={o.delivery_status || "Pending"} />}
 
       {paidAndCancelled && (
-        <div className="muted" style={{ fontSize: "0.82rem", padding: "6px 0 2px", color: "var(--accent)" }}>
-          Refund will be credited within 5–7 business days.
+        <div style={{ fontSize: "0.82rem", padding: "8px 20px", color: "var(--accent)", background: "rgba(224,85,43,0.06)", borderBottom: "1px solid rgba(224,85,43,0.12)", display: "flex", alignItems: "center", gap: 6 }}>
+          <span>↩</span> Refund will be credited within 5–7 business days.
         </div>
       )}
 
