@@ -434,6 +434,37 @@ router.get("/tickets", async (req, res, next) => {
   }
 });
 
+// POST /api/ai/feedback  { rating, comment, orderId }
+// Customer-experience feedback captured by the AI assistant → support_ticket.
+router.post("/feedback", async (req, res, next) => {
+  try {
+    const rating = Math.max(1, Math.min(5, Number(req.body?.rating) || 0));
+    const comment = (req.body?.comment || "").toString().slice(0, 1000);
+    const orderId = (req.body?.orderId || "").toString().trim() || null;
+    if (!rating) return res.status(400).json({ error: "rating (1-5) is required" });
+
+    const ticket = await db.createTicket({
+      order_id: orderId,
+      topic: "feedback",
+      message: comment || `Customer rated their experience ${rating}/5.`,
+      resolution: `Feedback received — ${rating}/5 star${rating === 1 ? "" : "s"}.`,
+      status: "Closed",
+      refund_amount: null,
+    });
+    await db.logAiQuery({
+      feature: "feedback",
+      nl_text: comment || `rating ${rating}`,
+      intent: { rating, orderId },
+      generated_sql: null,
+      result_count: 1,
+      engine: "fallback",
+    });
+    res.json({ ok: true, ticket });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/ai/status — which engine is active (handy for the UI badge).
 router.get("/status", (_req, res) => {
   res.json({ engine: config.ai.enabled ? "aicore" : "fallback", model: config.ai.enabled ? config.ai.model : null });

@@ -61,8 +61,8 @@ export default function Login({ notify }) {
       e.area    = rules.required(form.area, "Area") || rules.minLen(form.area, 2, "Area");
       e.pincode = rules.required(form.pincode, "Pincode") || rules.pincode(form.pincode);
     }
-    e.email    = rules.required(form.email, "Email") || rules.email(form.email);
-    e.password = rules.required(form.password, "Password") || rules.minLen(form.password, 6, "Password");
+    e.email    = rules.required(form.email, "Email") || (tab === "register" ? rules.email(form.email) : "");
+    e.password = rules.required(form.password, "Password") || (tab === "register" ? rules.minLen(form.password, 6, "Password") : "");
     if (tab === "register") {
       e.confirm = rules.required(form.confirm, "Confirm password") ||
         (form.confirm !== form.password ? "Passwords do not match" : "");
@@ -87,49 +87,87 @@ export default function Login({ notify }) {
     if (!validate()) return;
     setBusy(true);
     try {
+      if (tab === "login") {
+        // One sign-in for every role. Try the account directory first; if the
+        // credentials aren't a buyer/supplier/delivery, fall back to admin.
+        let data;
+        try {
+          data = await api.userLogin({ email: form.email, password: form.password });
+        } catch (userErr) {
+          try {
+            const adm = await api.login({ userId: form.email, password: form.password });
+            sessionStorage.removeItem(USER_TOKEN_KEY);
+            sessionStorage.removeItem(USER_KEY);
+            sessionStorage.removeItem("shopsphere_supplier_token");
+            sessionStorage.removeItem("shopsphere_supplier_user");
+            sessionStorage.removeItem("shopsphere_delivery_token");
+            sessionStorage.removeItem("shopsphere_delivery_user");
+            sessionStorage.setItem("shopsphere_admin", "1");
+            sessionStorage.setItem("shopsphere_admin_token", adm.token);
+            window.dispatchEvent(new Event("sessionchange"));
+            notify("Welcome, Admin!");
+            navigate("/admin", { replace: true });
+            return;
+          } catch {
+            throw userErr; // surface the original "Invalid email or password."
+          }
+        }
+
+        if (data.role === "supplier") {
+          sessionStorage.removeItem(USER_TOKEN_KEY);
+          sessionStorage.removeItem(USER_KEY);
+          sessionStorage.removeItem("shopsphere_delivery_token");
+          sessionStorage.removeItem("shopsphere_delivery_user");
+          sessionStorage.removeItem("shopsphere_admin");
+          sessionStorage.setItem("shopsphere_supplier_token", data.token);
+          sessionStorage.setItem("shopsphere_supplier_user", JSON.stringify(data.user));
+          window.dispatchEvent(new Event("sessionchange"));
+          notify(`Welcome, ${data.user.name.split(" ")[0]}!`);
+          navigate("/supplier", { replace: true });
+          return;
+        }
+        if (data.role === "delivery") {
+          sessionStorage.removeItem(USER_TOKEN_KEY);
+          sessionStorage.removeItem(USER_KEY);
+          sessionStorage.removeItem("shopsphere_supplier_token");
+          sessionStorage.removeItem("shopsphere_supplier_user");
+          sessionStorage.removeItem("shopsphere_admin");
+          sessionStorage.setItem("shopsphere_delivery_token", data.token);
+          sessionStorage.setItem("shopsphere_delivery_user", JSON.stringify(data.user));
+          window.dispatchEvent(new Event("sessionchange"));
+          notify(`Welcome, ${data.user.name.split(" ")[0]}!`);
+          navigate("/delivery", { replace: true });
+          return;
+        }
+
+        // buyer
+        sessionStorage.removeItem("shopsphere_supplier_token");
+        sessionStorage.removeItem("shopsphere_supplier_user");
+        sessionStorage.removeItem("shopsphere_delivery_token");
+        sessionStorage.removeItem("shopsphere_delivery_user");
+        sessionStorage.removeItem("shopsphere_admin");
+        sessionStorage.setItem(USER_TOKEN_KEY, data.token);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        notify(`Welcome back, ${data.user.name.split(" ")[0]}!`);
+        window.dispatchEvent(new Event("sessionchange"));
+        navigate(next, { replace: true });
+        return;
+      }
+
+      // register (buyer)
       const address = JSON.stringify({
         doorNo: form.doorNo, street: form.street, area: form.area,
         district: form.district, state: form.state, pincode: form.pincode,
       });
-      const data =
-        tab === "login"
-          ? await api.userLogin({ email: form.email, password: form.password })
-          : await api.register({ name: form.name, email: form.email, password: form.password, phone: form.phone, address });
-
-      if (tab === "login" && data.role === "supplier") {
-        sessionStorage.removeItem(USER_TOKEN_KEY);
-        sessionStorage.removeItem(USER_KEY);
-        sessionStorage.removeItem("shopsphere_delivery_token");
-        sessionStorage.removeItem("shopsphere_delivery_user");
-        sessionStorage.setItem("shopsphere_supplier_token", data.token);
-        sessionStorage.setItem("shopsphere_supplier_user", JSON.stringify(data.user));
-        window.dispatchEvent(new Event("sessionchange"));
-        notify(`Welcome, ${data.user.name.split(" ")[0]}!`);
-        navigate("/supplier", { replace: true });
-        return;
-      }
-      if (tab === "login" && data.role === "delivery") {
-        sessionStorage.removeItem(USER_TOKEN_KEY);
-        sessionStorage.removeItem(USER_KEY);
-        sessionStorage.removeItem("shopsphere_supplier_token");
-        sessionStorage.removeItem("shopsphere_supplier_user");
-        sessionStorage.setItem("shopsphere_delivery_token", data.token);
-        sessionStorage.setItem("shopsphere_delivery_user", JSON.stringify(data.user));
-        window.dispatchEvent(new Event("sessionchange"));
-        notify(`Welcome, ${data.user.name.split(" ")[0]}!`);
-        navigate("/delivery", { replace: true });
-        return;
-      }
-
+      const data = await api.register({ name: form.name, email: form.email, password: form.password, phone: form.phone, address });
       sessionStorage.removeItem("shopsphere_supplier_token");
       sessionStorage.removeItem("shopsphere_supplier_user");
       sessionStorage.removeItem("shopsphere_delivery_token");
       sessionStorage.removeItem("shopsphere_delivery_user");
+      sessionStorage.removeItem("shopsphere_admin");
       sessionStorage.setItem(USER_TOKEN_KEY, data.token);
       sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
-      notify(tab === "login"
-        ? `Welcome back, ${data.user.name.split(" ")[0]}!`
-        : `Account created! Welcome, ${data.user.name.split(" ")[0]}!`);
+      notify(`Account created! Welcome, ${data.user.name.split(" ")[0]}!`);
       window.dispatchEvent(new Event("sessionchange"));
       navigate(next, { replace: true });
     } catch (err) {

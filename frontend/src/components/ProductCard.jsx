@@ -43,7 +43,6 @@ export default function ProductCard({ product, onAdded, style }) {
             onError={(e) => e.currentTarget.remove()}
           />
         )}
-        <span className="card-tag">{product.category}</span>
         <button
           className={`wish-btn ${wished ? "wish-btn-active" : ""}`}
           onClick={handleWish}

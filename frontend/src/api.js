@@ -249,6 +249,12 @@ export const api = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message, orderId }),
       }).then(handle),
+    feedback: (body) =>
+      fetch(`${BASE}/ai/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then(handle),
     log: (limit = 50) => fetch(`${BASE}/ai/log?limit=${limit}`).then(handle),
     tickets: (limit = 50) => fetch(`${BASE}/ai/tickets?limit=${limit}`).then(handle),
   },

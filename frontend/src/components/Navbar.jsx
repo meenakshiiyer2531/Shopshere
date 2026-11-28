@@ -225,18 +225,6 @@ export default function Navbar({ notify }) {
                 <span className="az-act-1">Hello, sign in</span>
                 <span className="az-act-2">Account & Orders</span>
               </Link>
-              <Link to="/supplier" className="az-act">
-                <span className="az-act-1">Supplier</span>
-                <span className="az-act-2">Login</span>
-              </Link>
-              <Link to="/delivery" className="az-act">
-                <span className="az-act-1">Delivery</span>
-                <span className="az-act-2">Login</span>
-              </Link>
-              <Link to="/admin" className="az-act">
-                <span className="az-act-1">Admin</span>
-                <span className="az-act-2">Panel</span>
-              </Link>
               <Link to="/wishlist" className="az-cart" aria-label="Wishlist">
                 <svg viewBox="0 0 24 24" width="26" height="26" fill={wishCount > 0 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />

@@ -50,7 +50,6 @@ export default function Wishlist({ notify }) {
                 {p.image_url && (
                   <img src={p.image_url} alt="" className="card-img" onError={(e) => e.currentTarget.remove()} />
                 )}
-                <span className="card-tag">{p.category}</span>
               </div>
               <div className="card-body">
                 <h3 className="card-title">{p.name}</h3>
