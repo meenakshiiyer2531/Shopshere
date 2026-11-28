@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { inr, monogram } from "../api.js";
+import { inr, monogram, saleInfo } from "../api.js";
 import { useCart } from "../context/CartContext.jsx";
 import { useWishlist } from "../context/WishlistContext.jsx";
 
@@ -8,6 +8,7 @@ export default function ProductCard({ product, onAdded, style }) {
   const { toggle, has } = useWishlist();
   const navigate = useNavigate();
   const wished = has(product.id);
+  const sale = saleInfo(product);
 
   const handleAdd = (e) => {
     e.preventDefault();
@@ -32,6 +33,7 @@ export default function ProductCard({ product, onAdded, style }) {
   return (
     <Link to={`/product/${product.id}`} className="card card-animate" style={style}>
       <div className="card-art" data-cat={product.category}>
+        <span className="sale-badge">{sale.pct}% OFF</span>
         {!product.image_url && (
           <span className="card-mono">{monogram(product.name)}</span>
         )}
@@ -62,6 +64,7 @@ export default function ProductCard({ product, onAdded, style }) {
           <span className="price">
             <span className="cur">₹</span>
             {price.replace("₹", "")}
+            <span className="price-mrp">{inr(sale.mrp)}</span>
           </span>
           <button
             className="btn btn-add"

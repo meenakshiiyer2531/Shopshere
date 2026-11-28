@@ -27,6 +27,16 @@ export default function App() {
 
   return (
     <WishlistProvider>
+      <div className="bf-banner" role="banner">
+        <div className="bf-banner-track">
+          <span>⚡ BLACK FRIDAY SALE — up to 50% OFF sitewide</span>
+          <span>🚚 FREE delivery on orders over ₹4,999</span>
+          <span>✨ Ask our AI for the best deals</span>
+          <span>⚡ BLACK FRIDAY SALE — up to 50% OFF sitewide</span>
+          <span>🚚 FREE delivery on orders over ₹4,999</span>
+          <span>✨ Ask our AI for the best deals</span>
+        </div>
+      </div>
       <Navbar notify={notify} />
       <main className="main">
         <Routes>

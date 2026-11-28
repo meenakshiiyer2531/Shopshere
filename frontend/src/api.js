@@ -285,3 +285,15 @@ export const monogram = (name = "") =>
     .map((w) => w[0])
     .join("")
     .toUpperCase();
+
+// Black Friday demo sale — a deterministic discount per product. The real
+// (charged) price is unchanged; we derive an inflated "MRP" so the shown sale
+// price equals the actual price, with a struck-through was-price and % off.
+export function saleInfo(product) {
+  const key = String(product?.id || product?.name || "");
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  const pct = [20, 25, 30, 35, 40, 50][h % 6];
+  const mrp = Math.round(Number(product.price) / (1 - pct / 100));
+  return { pct, mrp, price: Number(product.price) };
+}

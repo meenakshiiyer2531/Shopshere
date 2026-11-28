@@ -3811,3 +3811,53 @@ main > * { animation: pageFadeIn 0.4s ease both; }
   font-size: 0.9rem;
   animation: accentPulse 2.5s ease-in-out infinite;
 }
+
+
+/* ---- Black Friday sale banner + sale pricing ---- */
+.bf-banner {
+  background: linear-gradient(90deg, #0b0b0f 0%, #1a1a2e 50%, #0b0b0f 100%);
+  color: #ffd54a;
+  overflow: hidden;
+  white-space: nowrap;
+  border-bottom: 2px solid #ffb300;
+}
+.bf-banner-track {
+  display: inline-flex;
+  gap: 48px;
+  padding: 8px 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  animation: bf-scroll 22s linear infinite;
+}
+.bf-banner-track span { padding-left: 48px; }
+@keyframes bf-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bf-banner-track { animation: none; }
+}
+
+.sale-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: linear-gradient(135deg, #e11d48, #b91c1c);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 4px 9px;
+  border-radius: 7px;
+  box-shadow: 0 2px 8px rgba(185, 28, 28, 0.35);
+}
+.price-mrp {
+  margin-left: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-soft, #94a3b8);
+  text-decoration: line-through;
+}
